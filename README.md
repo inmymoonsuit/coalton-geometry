@@ -13,8 +13,8 @@ values, parameters and reports into arrays the caller owns. Tolerances, units an
 conventions belong to the caller: nothing here chooses one. No application code is loaded
 or required.
 
-**Status: three modules built**, all of them on splines. Conics, rotations and measures
-come next: [the batch plan](docs/plan.md) has what follows and [the roadmap](ROADMAP.md)
+**Status: three modules built**, all of them on splines, the last with the derivatives of
+its answer. The ellipse and the parabola come next: [the batch plan](docs/plan.md) has what follows and [the roadmap](ROADMAP.md)
 what each waits for.
 
 | Package | What it gives | Contract |
@@ -50,7 +50,9 @@ reference.
 | `tests/spline-curve.lisp`, `tests/spline-curve-callers.ct` | The curve module against its contract, the same way |
 | `tests/spline-nearest.lisp`, `tests/spline-nearest-callers.ct`, `tests/spline-nearest-reference.lisp` | The search against its promises, with an exact reference that isolates the roots of a polynomial in rationals |
 | `tests/representation-subject.ct`, `tests/representation-callers.ct`, `tests/representation.lisp` | How a point can be stored, measured on the pinned compiler; [the design notes](docs/design.md) rest on it |
+| `tests/spline-foot-derivatives.lisp` | The derivatives of a foot against exact arithmetic and against the feet of nearby points |
 | `tests/aliasing.lisp`, `tests/scale-sweep.lisp` | The two [rosters](docs/rosters.md), which every exported call answers |
+| `public-packages.sexp`, `tests/packages.lisp` | The library's public packages as data, for a consumer's own checks to read, and the check that holds the list to the sources |
 | `scripts/`, `tools/`, `toolchain.lock.json` | The check runner, the pinned toolchain it verifies, and the runner for planted defects |
 | `tests/plants/` | Rosters of planted defects, one for each batch |
 | `CONTEXT.md` | [The library's mathematical conventions and terms](CONTEXT.md) |

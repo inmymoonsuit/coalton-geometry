@@ -7,7 +7,9 @@
            #:SearchError #:DegreeBelowTwo #:OrderBelowTwo #:KnotTooRepeated #:BadDimension
            #:SearchStatus #:SearchSuccess #:SearchBadSize #:SearchBadTolerance #:SearchNonFinite
            #:report-foot #:report-start #:report-end #:report-tied #:report-unresolved
-           #:nearest!))
+           #:nearest!
+           #:differentiate! #:derivative-given #:derivative-at-end #:derivative-at-knot #:derivative-not-shown
+           #:derivative-no-parameter #:derivative-not-held))
 (cl:in-package #:coalton-geometry/spline/nearest)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -28,7 +30,7 @@
   n-d n-ed n-s n-es n-acc n-ea n-g n-eg n-w n-ew
   n-upper n-best-t n-best-d n-best-e n-best-floor n-second n-loose n-prev-hi
   n-step n-tie n-left n-right n-t n-last
-  n-length)
+  n-length n-eps1)
 
 (define-workspace-slots state-slot-count
   s-have s-prev-convex s-prev-best s-top s-base s-count)
@@ -331,19 +333,12 @@
           (+ (* (* dimension e0) eps) (* margin product-sum)))
        (* dimension tiny)))
 
-  (declare probe! (SearchStorage * arr:LispArray F64 * arr:LispArray F64 * F64 * UFix -> Boolean))
-  (define (probe! store controls points parameter order)
-    "Evaluate to order 0, 1 or 2. Store the distance, then speed and residual, then acceleration length and w, each with its span's error bound. False if any required quantity or its bound is not finite."
+  (declare gauge! (SearchStorage * arr:LispArray F64 * UFix * arr:LispArray F64 -> Boolean))
+  (define (gauge! store points order out)
+    "From the curve evaluated to order 0, 1 or 2 into out, on the span the basis last took: store the distance, then speed and residual, then acceleration length and w, each with its span's error bound. False if any required quantity or its bound is not finite."
     (let num = (.num store))
     (let d = (.dim store))
     (let base = (arr:aref (.state store) s-base))
-    (let (values rows out) =
-      (match order
-        (0 (values (.rows0 store) (.out0 store)))
-        (1 (values (.rows1 store) (.out1 store)))
-        (_ (values (.rows2 store) (.out2 store)))))
-    (unless (== (curve:evaluate! (.handle store) controls d parameter order rows out) basis:BasisSuccess)
-      (return False))
     (let e0 = (arr:aref num n-e0))
     (let delta = (.delta store))
     (for ((c 0 (+ c 1))) :while (< c d)
@@ -362,6 +357,7 @@
     (let relative = (* (+ (arr:aref num n-gamma) tau) a))
     (let floor = (* tau (+ (* a (+ (arr:aref (.wone store) used) 1.0d0)) 1.0d0)))
     (let eps1 = (+ (* relative (arr:aref (.wone store) used)) floor))
+    (arr:set! num n-eps1 eps1)
     (vector-length! out d d num n-s)
     (arr:set! num n-es (+ (* dimension eps1) (* margin (arr:aref num n-s))))
     ;; The residual, with the sums of magnitudes its error bound takes.
@@ -397,6 +393,17 @@
     (and (finite? (arr:aref num n-ea))
          (finite? (arr:aref num n-w))
          (finite? (arr:aref num n-ew))))
+
+  (declare probe! (SearchStorage * arr:LispArray F64 * arr:LispArray F64 * F64 * UFix -> Boolean))
+  (define (probe! store controls points parameter order)
+    "Evaluate to order 0, 1 or 2 and gauge the result. False if the curve cannot be evaluated there, or any required quantity or its bound is not finite."
+    (let (values rows out) =
+      (match order
+        (0 (values (.rows0 store) (.out0 store)))
+        (1 (values (.rows1 store) (.out1 store)))
+        (_ (values (.rows2 store) (.out2 store)))))
+    (and (== (curve:evaluate! (.handle store) controls (.dim store) parameter order rows out) basis:BasisSuccess)
+         (gauge! store points order out)))
 
   (inline)
   (declare lower-upper! (arr:LispArray F64 -> Void))
@@ -837,4 +844,187 @@
     (span-bounds! store controls)
     (for ((i 0 (+ i 1))) :while (< i count)
       (one-point! store controls points hints i feet reports measures))
+    SearchSuccess)
+
+  ;; ---- The derivatives of a foot ------------------------------------------------------------
+
+  (declare derivative-given UFix)
+  (define derivative-given
+    "The report of a parameter whose derivatives are written, each within the bound written for it."
+    0)
+  (declare derivative-at-end UFix)
+  (define derivative-at-end
+    "The parameter is an end of the domain. Whether the foot moves there is for the caller to say, from the residual nearest! returned and its bound."
+    1)
+  (declare derivative-at-knot UFix)
+  (define derivative-at-knot
+    "The parameter is a knot where the second derivative of the curve has two values, and so has the derivative of the foot."
+    2)
+  (declare derivative-not-shown UFix)
+  (define derivative-not-shown
+    "The derivative of the residual along the curve is not shown to be above zero: the parameter is not shown to be a strict least point, and the implicit function may not exist."
+    3)
+  (declare derivative-no-parameter UFix)
+  (define derivative-no-parameter
+    "The parameter given is not a number or is outside the domain."
+    4)
+  (declare derivative-not-held UFix)
+  (define derivative-not-held
+    "A quantity, a derivative or a bound is too large to hold."
+    5)
+
+  (declare no-derivative! (SearchStorage * UFix * UFix * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix
+                           * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (no-derivative! store i code by-point by-controls spans bounds reports)
+    "Write the report, and not a number into every entry of the point numbered i."
+    (let d = (.dim store))
+    (let block = (* (+ (.p store) 1) d))
+    (for ((c 0 (+ c 1))) :while (< c d)
+      (arr:set! by-point (+ (* i d) c) math:nan))
+    (for ((k 0 (+ k 1))) :while (< k block)
+      (arr:set! by-controls (+ (* i block) k) math:nan))
+    (arr:set! bounds (* 2 i) math:nan)
+    (arr:set! bounds (+ (* 2 i) 1) math:nan)
+    (arr:set! spans i 0)
+    (arr:set! reports i code))
+
+  (inline)
+  (declare quotient-bound (F64 * F64 * F64 * F64 -> F64))
+  (define (quotient-bound numerator-error quotient eh h-low)
+    "The error of a computed quotient n / h: the numerator's error and the quotient times the denominator's, over a lower bound of the denominator, with the rounding of the division."
+    (+ (+ (* (/ (+ numerator-error (* (abs quotient) eh)) h-low) kept-up) (* margin (abs quotient))) tiny))
+
+  (declare one-derivative! (SearchStorage * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * UFix
+                            * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray F64
+                            * arr:LispArray UFix -> Void))
+  (define (one-derivative! store controls points feet i by-point by-controls spans bounds reports)
+    "The derivatives of the foot at the parameter numbered i, by the implicit function theorem on the residual, each with its bound; or the report of why there are none."
+    (let num = (.num store))
+    (let d = (.dim store))
+    (let width = (+ (.p store) 1))
+    (let knots = (basis:knots (.handle store)))
+    (let start = (arr:aref knots (.p store)))
+    (let end = (arr:aref knots (basis:control-count (.handle store))))
+    (let t = (arr:aref feet i))
+    ;; Not a number fails both comparisons.
+    (unless (and (>= t start) (<= t end))
+      (return (no-derivative! store i derivative-no-parameter by-point by-controls spans bounds reports)))
+    (when (or (== t start) (== t end))
+      (return (no-derivative! store i derivative-at-end by-point by-controls spans bounds reports)))
+    (let base = (* i d))
+    (arr:set! (.state store) s-base base)
+    (arr:set! num n-e0 (+ (arr:aref num n-eps0) (* last-place (+ (arr:aref num n-a) (max-coordinate points base d)))))
+    (let rows = (.rows2 store))
+    (let out = (.out2 store))
+    (let status = (curve:evaluate! (.handle store) controls d t 2 rows out))
+    (when (== status basis:BasisDerivativeUndefined)
+      (return (no-derivative! store i derivative-at-knot by-point by-controls spans bounds reports)))
+    (unless (and (== status basis:BasisSuccess) (gauge! store points 2 out))
+      (return (no-derivative! store i derivative-not-held by-point by-controls spans bounds reports)))
+    (let eps1 = (arr:aref num n-eps1))
+    (let e0 = (arr:aref num n-e0))
+    (let w = (arr:aref num n-w))
+    (let delta = (.delta store))
+    (let dimension = (math:integral->num d))
+    ;; h = C' . C' + (C - X) . C'', and the bound of its error.
+    (let squares = (cell:new 0.0d0))
+    (let speed-sum = (cell:new 0.0d0))
+    (for ((c 0 (+ c 1))) :while (< c d)
+      (let slope = (arr:aref out (+ d c)))
+      (cell:write! squares (+ (cell:read squares) (* slope slope)))
+      (cell:write! speed-sum (+ (cell:read speed-sum) (abs slope))))
+    (let h = (+ (cell:read squares) w))
+    (let eh = (+ (+ (+ (* (* 2.0d0 eps1) (cell:read speed-sum)) (* (* dimension eps1) eps1)) (arr:aref num n-ew))
+                 (+ (* margin (+ (cell:read squares) (abs w))) tiny)))
+    (unless (and (finite? h) (finite? eh))
+      (return (no-derivative! store i derivative-not-held by-point by-controls spans bounds reports)))
+    (unless (> h (* eh kept-up))
+      (return (no-derivative! store i derivative-not-shown by-point by-controls spans bounds reports)))
+    (let h-low = (* (- h eh) kept-down))
+    ;; The error of a basis value and of a basis derivative on the span the evaluation took.
+    (let used = (basis:latest-span (.handle store)))
+    (let tau = (arr:aref num n-tau))
+    (let eta0 = (+ (arr:aref num n-gamma) tau))
+    (let wone = (arr:aref (.wone store) used))
+    (let eta1 = (+ (* eta0 wone) (* tau (+ wone 1.0d0))))
+    (let held = (cell:new True))
+    (let worst-point = (cell:new 0.0d0))
+    (let worst-controls = (cell:new 0.0d0))
+    (for ((c 0 (+ c 1))) :while (< c d)
+      (let quotient = (/ (arr:aref out (+ d c)) h))
+      (let bound = (quotient-bound eps1 quotient eh h-low))
+      (unless (finite? bound)
+        (cell:write! held False))
+      (cell:write! worst-point (max bound (cell:read worst-point)))
+      (arr:set! by-point (+ base c) quotient))
+    (let block = (* width d))
+    (for ((r 0 (+ r 1))) :while (< r width)
+      (let value = (arr:aref rows r))
+      (let rate = (arr:aref rows (+ width r)))
+      (for ((c 0 (+ c 1))) :while (< c d)
+        (let slope = (arr:aref out (+ d c)))
+        (let gap = (arr:aref delta c))
+        (let first = (* value slope))
+        (let second = (* rate gap))
+        (let numerator-error =
+          (+ (+ (+ (+ (* (abs value) eps1) (* eta0 (abs slope))) (* eta0 eps1))
+                (+ (+ (* (abs rate) e0) (* eta1 (abs gap))) (* eta1 e0)))
+             (+ (* margin (+ (abs first) (abs second))) tiny)))
+        (let quotient = (/ (negate (+ first second)) h))
+        (let bound = (quotient-bound numerator-error quotient eh h-low))
+        (unless (finite? bound)
+          (cell:write! held False))
+        (cell:write! worst-controls (max bound (cell:read worst-controls)))
+        (arr:set! by-controls (+ (+ (* i block) (* r d)) c) quotient)))
+    (unless (cell:read held)
+      (return (no-derivative! store i derivative-not-held by-point by-controls spans bounds reports)))
+    (arr:set! bounds (* 2 i) (cell:read worst-point))
+    (arr:set! bounds (+ (* 2 i) 1) (cell:read worst-controls))
+    (arr:set! spans i used)
+    (arr:set! reports i derivative-given))
+
+  (declare differentiate! (Search * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                           * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray F64
+                           * arr:LispArray UFix -> SearchStatus))
+  (define (differentiate! search controls points feet by-point by-controls spans bounds reports)
+    "For each point and the parameter of its foot, as nearest! returned it: the derivative of that parameter with respect to each coordinate of the point into by-point, and with respect to each coordinate of each control point of the foot's span into by-controls, with the span into spans; into bounds, for each point, the largest error of an entry of each; and into reports why a point has none. The derivatives are those of the root of the residual at the parameter given, exactly at a foot. Any status but SearchSuccess writes nothing. See docs/spline-nearest.md."
+    (let store = (storage search))
+    (let num = (.num store))
+    (let d = (.dim store))
+    (let knots = (basis:knots (.handle store)))
+    (when (or (unsafe-pointer-eq? by-point by-controls)
+              (unsafe-pointer-eq? by-point bounds)
+              (unsafe-pointer-eq? by-controls bounds)
+              (unsafe-pointer-eq? by-point controls)
+              (unsafe-pointer-eq? by-point points)
+              (unsafe-pointer-eq? by-point feet)
+              (unsafe-pointer-eq? by-point knots)
+              (unsafe-pointer-eq? by-controls controls)
+              (unsafe-pointer-eq? by-controls points)
+              (unsafe-pointer-eq? by-controls feet)
+              (unsafe-pointer-eq? by-controls knots)
+              (unsafe-pointer-eq? bounds controls)
+              (unsafe-pointer-eq? bounds points)
+              (unsafe-pointer-eq? bounds feet)
+              (unsafe-pointer-eq? bounds knots)
+              (unsafe-pointer-eq? spans reports))
+      (throw (basis:OutputAliased "An output of the derivatives of a foot is one of its inputs, or another output.")))
+    (let (values count remainder) = (math:divMod (arr:length points) d))
+    (unless (and (product? (arr:length controls) (basis:control-count (.handle store)) d)
+                 (zero? remainder)
+                 (== (arr:length feet) count)
+                 (product? (arr:length by-point) count d)
+                 (product? (arr:length by-controls) count (* (+ (.p store) 1) d))
+                 (== (arr:length spans) count)
+                 (product? (arr:length bounds) count 2)
+                 (== (arr:length reports) count))
+      (return SearchBadSize))
+    (unless (and (all-finite? controls) (all-finite? points))
+      (return SearchNonFinite))
+    (let a = (max-coordinate controls 0 (arr:length controls)))
+    (arr:set! num n-a a)
+    (let tau = (arr:aref num n-tau))
+    (arr:set! num n-eps0 (+ (* (+ (arr:aref num n-gamma) tau) a) (* tau (+ a 1.0d0))))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (one-derivative! store controls points feet i by-point by-controls spans bounds reports))
     SearchSuccess))

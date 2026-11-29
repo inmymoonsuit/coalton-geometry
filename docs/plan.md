@@ -1,8 +1,8 @@
 # Batch plan
 
-State: reviewed and accepted by the library's first consumer on 2026-11-22. **Batches 1,
-2 and 3 are built** (records: [batch 1](batch1.md), [batch 2](batch2.md),
-[batch 3](batch3.md), and [an outside audit of the three](batch3a.md)); nothing else is. [The roadmap](../ROADMAP.md) has the
+State: reviewed and accepted by the library's first consumer on 2026-11-22. **Batches 1
+to 4 are built** (records: [batch 1](batch1.md), [batch 2](batch2.md),
+[batch 3](batch3.md), [batch 4](batch4.md), and [an outside audit of the three](batch3a.md)); nothing else is. [The roadmap](../ROADMAP.md) has the
 consumer's ranking this plan follows; [the design notes](design.md) have the decisions
 every batch rests on.
 
@@ -29,12 +29,21 @@ need, adjusted so that nothing is built before what it stands on.
 | --- | --- | --- | --- |
 | 1, built | `spline/basis` | B-spline basis functions and their derivatives at a parameter, and for a batch of parameters | nothing |
 | 2, built | `spline/curve` | A point of a B-spline curve and its derivatives with respect to the parameter, with the weights that are its derivatives with respect to the control points. [Contract](spline-curve.md) | 1 |
-| 3, built | `spline/nearest` | The parameter of the nearest point of a spline curve to each of a batch of points, with its branch report. [Contract](spline-nearest.md). Its derivatives are specified there and not built | 2 |
-| 4 | `conic/ellipse` | For an ellipse: the parameter of a point, nearest and farthest points, radius of curvature, quadrant points, each with derivatives | nothing |
-| 5 | `conic/parabola` | For a parabola: parameter, derivative, radius of curvature, construction from a focus | nothing |
-| 6 | `rotation` | Exponential and logarithm between rotation vectors and unit quaternions, composition, left and right Jacobians, an angle followed across whole turns | nothing |
-| 7 | `measure` | Distances and angles between points, lines, planes and axes, with derivatives named where they do not exist | nothing |
-| later | `surface` | Nearest points on a plane, a cylinder, a cone, a sphere and a curve of space | 3, 7 |
+| 3, built | `spline/nearest` | The parameter of the nearest point of a spline curve to each of a batch of points, with its branch report. [Contract](spline-nearest.md) | 2 |
+| 4, built | `spline/nearest` | The derivatives of that parameter with respect to the point and the control points, each with a bound, and a report where there is none. [Its section](spline-nearest.md#derivatives-of-the-foot-asked-for-apart) | 3 |
+| 5 | `conic/ellipse` | Every foot of a point on an ellipse, the nearest and the farthest marked | nothing |
+| 6 | `conic/ellipse` | One foot followed along its branch from where it was, with the end of the branch reported | 5 |
+| 7 | `conic/ellipse` | The derivatives of a foot's angle in the point, the centre, the radii and the rotation | 5 |
+| 8 | `conic/ellipse` | The radius of curvature and the direction of leaving at an angle, with their derivatives | nothing |
+| 9 | `conic/parabola` | The difference of a point's distances from the focus and the directrix with its gradient, and the direction of leaving and radius of curvature at a point | nothing |
+| 10 | `spline/curve` | The direction of leaving and the radius of curvature of a spline at an end, with their derivatives in the control points | 2 |
+| later | `rotation` | Exponential and logarithm between rotation vectors and unit quaternions, composition, left and right Jacobians, an angle followed across whole turns | nothing |
+| later | `measure` | Distances and angles between points, lines, planes and axes, with derivatives named where they do not exist | nothing |
+| later | `surface` | Nearest points on a plane, a cylinder, a cone, a sphere and a curve of space | 3 |
+
+**The order from batch 4 on is the first consumer's**, given on 2026-11-29 as the seven
+things it needs next, in the order it needs them; it reviews each before the next is built
+on it. The rotations and the measures of the earlier plan follow them.
 
 Batches 4 to 7 stand on nothing before them and can be taken in whatever order the
 consumer reaches them. Batch 1 is first because it is the smallest thing two later batches

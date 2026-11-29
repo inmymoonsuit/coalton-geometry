@@ -2,6 +2,19 @@
 
 Changes a caller can meet.
 
+## 0.4.0 — 2026-11-29
+
+New call `differentiate!` in `coalton-geometry/spline/nearest`: for the parameter of a
+point's foot, its derivatives with respect to the point and to the control points of its
+span, a bound on the error of each, and a report where there is none (an end of the domain,
+a knot where the curve's second derivative has two values, a point at or beyond the centre
+of curvature). [Its contract](docs/spline-nearest.md#derivatives-of-the-foot-asked-for-apart)
+has the derivation and [batch 4's record](docs/batch4.md) the measurements. Nothing that
+was there changed.
+
+`public-packages.sexp` lists the library's public packages as data, and a check holds it to
+the sources.
+
 ## 0.3.1 — 2026-11-23
 
 `nearest!` no longer certifies a wrong endpoint or hides an exact tie when a residual

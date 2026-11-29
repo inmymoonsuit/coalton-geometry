@@ -10,10 +10,10 @@ what was measured, and [batch 3a](docs/batch3a.md) what an outside audit of the 
 library's first consumer has reviewed the code of each with tests of its own and found no
 defect. [The batch plan](docs/plan.md)
 has the order of what follows. That consumer has reviewed batch 3 too and found no
-defect. Next in the
-splines are the derivatives of the nearest parameter, specified in batch 3's contract and
-not built; after them the plan's conics, rotations and measures, each beginning with a
-contract.
+defect. The
+derivatives of the nearest parameter are built in batch 4 ([its record](docs/batch4.md)) and
+wait for that consumer's review. Next are the ellipse, the parabola and the ends of a
+spline, in the order the plan gives.
 
 ## Before a first module
 

@@ -2,7 +2,8 @@
   (:use #:coalton #:coalton-prelude)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:basis #:coalton-geometry/spline/basis)
                     (#:nearest #:coalton-geometry/spline/nearest))
-  (:export #:make-code #:nearest-code #:nearest-loop #:span-certificates))
+  (:export #:make-code #:nearest-code #:nearest-loop #:span-certificates
+           #:differentiate-code #:differentiate-loop))
 (cl:in-package #:coalton-geometry/tests/spline-nearest-callers)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -54,4 +55,26 @@
     "count calls of nearest!. The calls that do not succeed are counted into tally[0]."
     (for () :repeat count
       (unless (== (nearest:nearest! search controls points hints step tie feet reports measures) nearest:SearchSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare differentiate-code (nearest:Search * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                               * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray F64
+                               * arr:LispArray UFix -> UFix))
+  (define (differentiate-code search controls points feet by-point by-controls spans bounds reports)
+    "The status of differentiate! as a number, or 108 for an output that is an input or another output, and 199 for any other error."
+    (catch (status-code (nearest:differentiate! search controls points feet by-point by-controls spans bounds reports))
+      ((the basis:BasisError problem)
+       (match problem
+         ((basis:OutputAliased _) 108)
+         (_ 109)))
+      (_ 199)))
+
+  (declare differentiate-loop (nearest:Search * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                               * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray F64
+                               * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (differentiate-loop search controls points feet by-point by-controls spans bounds reports tally count)
+    "count calls of differentiate!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (nearest:differentiate! search controls points feet by-point by-controls spans bounds reports)
+                  nearest:SearchSuccess)
         (arr:set! tally 0 (+ (arr:aref tally 0) 1))))))

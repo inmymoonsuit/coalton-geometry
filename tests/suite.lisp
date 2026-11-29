@@ -8,6 +8,8 @@
   (run-spline-curve-tests)
   (exact-nearest-reference-tests)
   (run-spline-nearest-tests)
+  (run-foot-derivative-tests)
   (run-aliasing-tests)
   (run-scale-sweep-tests)
+  (run-package-tests)
   (format t "TESTS-PASS~%"))

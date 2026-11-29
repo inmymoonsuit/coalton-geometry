@@ -3,8 +3,8 @@
 **State: `make-search` and `nearest!` are built in batch 3, 2026-11-23**, to the contract
 whose shape the library's first consumer accepted and whose derivation it checked by hand.
 [The record](batch3.md) has what was measured, and [batch 3a](batch3a.md) what an outside
-audit changed. `differentiate!` is specified here and not
-built. Building it changed the derivation in four places after that check, each marked
+audit changed. `differentiate!` was built in batch 4, to
+[its own section](#derivatives-of-the-foot-asked-for-apart). Building it changed the derivation in four places after that check, each marked
 where it stands and [listed at the end](#as-built-what-changed-after-the-derivation-was-checked).
 The consumer has since checked the first of them by hand, accepted the second, and
 reviewed the code with a reference of its own and found no defect.
@@ -387,33 +387,101 @@ speak of.
 
 ## Derivatives of the foot, asked for apart
 
-**Specified, and not built in batch 3.** The first consumer does not need it for its first
-use. It is a batch of its own, whose error bound is derived before its code as the others
-were.
+**Built in batch 4**, 2026-11-29; [its record](batch4.md) has what was measured.
 
-`differentiate!(search, controls, points, feet, reports, spans, by-point, by-controls) -> SearchStatus`
+`differentiate!(search, controls, points, feet, by-point, by-controls, spans, bounds, reports) -> SearchStatus`
 
-Not computed by `nearest!`, and so costing nothing to a caller that does not ask. For each
-point whose report is `foot`:
+Not computed by `nearest!`, and so costing nothing to a caller that does not ask. `feet` is
+`count` parameters, one for each point, as `nearest!` returned them. For each point whose
+report here is `given`:
 
 - `by-point`, `dimension` doubles: the derivative of the foot's parameter with respect to
   each coordinate of the point, `C'(t) / h`.
-- `by-controls`, `(p + 1) × dimension` doubles, and its span into `spans`: the derivative
-  with respect to each coordinate of each control point of the span,
-  `-(N[j](t) C'(t) + N'[j](t) (C(t) - X)) / h`.
+- `by-controls`, `(p + 1) × dimension` doubles, the control points of the span in order and
+  the coordinates of each together, and the span into `spans`: the derivative with respect
+  to each coordinate of each control point of the span,
+  `-(N[j](t) C'(t) + N'[j](t) (C(t) - X)) / h`. A control point outside the span does not
+  move the foot.
+- `bounds`, two doubles: the largest error of an entry of `by-point`, and of `by-controls`.
 
-Here `h = C'(t) · C'(t) + (C(t) - X) · C''(t)`, the derivative of the residual along the
-curve. At a **strictly active** endpoint the parameter is locally constant and both
-derivatives are zero. An endpoint report alone does not prove strict activity: for
-`C(t)=t` on `[0,1]`, the projection of `x` is `clamp(x,0,1)`, which has no derivative
-at 0 or 1. At an endpoint transition, or at an interior knot where only one derivative
-is continuous and the two one-sided implicit Jacobians are not shown to agree, the
-planned call must report **derivative unavailable**, not write zeros or choose a side.
-Where `h` is within its error bound of zero, the implicit-function formula likewise
-cannot certify a derivative; this does not by itself prove nonexistence. No derivative
-entries are written for these points. The bound is `2 ε1 |Ĉ'|₁ + D ε1² + e_w`, with the rounding
-of forming `h`. `h` can be well away from zero where the speed is nearly zero; the speed
-among the measures is what tells a caller that.
+Here `h = C'(t) · C'(t) + (C(t) - X) · C''(t)`, the derivative of the residual
+`g = (C - X) · C'` along the curve. The residual is zero at a foot, and where `h` is not
+zero the implicit function theorem gives the parameter of that root as a function of the
+point and of the control points, with these derivatives: differentiate `g = 0` in a
+coordinate of `X`, which enters `g` as `-C'`, and in a coordinate of a control point
+`P[j]`, which enters `C` as `N[j]` and `C'` as `N'[j]`.
+
+**What the numbers are.** The two formulas evaluated at the parameter given, each within
+its bound. At a foot they are the foot's derivatives. `nearest!` returns a parameter within
+`step` of the foot, or one whose residual is within its bound of zero, and the formulas'
+values differ from the foot's derivatives by a term of the first order in that distance,
+which no bound here includes: a caller that needs the derivatives closer asks `nearest!`
+for a smaller `step`.
+
+### The report for a parameter
+
+| Report | Meaning |
+| --- | --- |
+| `derivative-given`, 0 | The entries and the bounds are written |
+| `derivative-at-end`, 1 | The parameter is an end of the domain. The foot of a point from which the distance strictly rises at that end does not move, and both derivatives are zero; the foot of a point on the normal at the end has no derivative. Which it is, the residual `nearest!` returned and its bound say, and this call does not look |
+| `derivative-at-knot`, 2 | The parameter is a knot at which the second derivative of the curve has two values, one from each side: a knot repeated `p - 1` times, and so every interior knot of a curve of degree 2. `h` has two values there and so has each derivative |
+| `derivative-not-shown`, 3 | The computed `h` is not above the bound of its own error: `h` is not shown to be above zero. At a strict least point of the distance `h` is above zero, so the parameter is not shown to be one. It is the point at or beyond the centre of curvature, where the implicit function has no derivative or the root is a greatest point |
+| `derivative-no-parameter`, 4 | The parameter is not a number, as for a point `nearest!` left unresolved, or is outside the domain |
+| `derivative-not-held`, 5 | A quantity, an entry or a bound is too large to hold |
+
+For every report but the first, every entry of the point and both its bounds are written as
+not a number, and its span as zero. A report is not a refusal: the other points of the
+batch are answered.
+
+### The bound, derived
+
+With the errors of [what is computed at a parameter](#the-error-of-what-is-computed-at-a-parameter),
+on the span the parameter is on:
+
+- `ĥ` is the sum of the squares of the computed `C'` and the computed `w = δ · C''`. Each
+  square is within `2 ε1 |Ĉ'| + ε1²` of exact, and `ŵ` within `e_w`, so that
+
+      e_h  =  2 ε1 |Ĉ'|₁  +  D ε1²  +  e_w  +  2^-40 (Σ Ĉ'² + |ŵ|)  +  2^-1060
+
+  the last two terms being the rounding of the sums and what an underflow can lose. `h` is
+  shown above zero where `ĥ > e_h (1 + 2^-40)`, and then `h ≥ h_low = (ĥ - e_h)(1 - 2^-40)`.
+- A basis value is within `η0 = γ(6p + 2) + τ` of exact, since it is at most one, and a
+  basis derivative within `η1 = (γ(6p + 2) + τ) W1 + τ (W1 + 1)`, since the sum of the basis
+  contract's `S` over the row is at most `W1`: the `ε` of the curve with one for `A`.
+- A numerator `n`, computed as `n̂` with error at most `e_n`, over `h`:
+  `n/h - n̂/ĥ = (n - n̂)/h + n̂ (ĥ - h)/(h ĥ)`, so the computed quotient `q̂` is within
+
+      (e_n + |q̂| e_h) / h_low  ×  (1 + 2^-40)  +  2^-40 |q̂|  +  2^-1060
+
+  of exact, the last two terms being the rounding of the division and of this bound's own
+  arithmetic.
+- For `by-point`, `n = C'_c` and `e_n = ε1`.
+- For `by-controls`, `n = -(N[j] C'_c + N'[j] δ_c)` and
+
+      e_n  =  |N̂[j]| ε1 + η0 |Ĉ'_c| + η0 ε1  +  |N̂'[j]| E0 + η1 |δ̂_c| + η1 E0
+              +  2^-40 (|N̂[j] Ĉ'_c| + |N̂'[j] δ̂_c|)  +  2^-1060
+
+  each product being off by its two factors' errors, and the sum by its rounding.
+
+A bound is the largest of its entries' bounds. It is of the kind the search's own bounds
+are: valid, and built from sums of magnitudes, so that the error measured against it is
+small. [The record](batch4.md) has how small.
+
+### Outcomes of this call
+
+- `SearchBadSize`: `controls` does not hold `n × dimension` numbers; `points` is not whole
+  points; or `feet`, `by-point`, `by-controls`, `spans`, `bounds` or `reports` is not the
+  length the count of points gives it.
+- `SearchNonFinite`: a control point or a point has a coordinate that is not finite. A
+  parameter that is not finite is a report, not this.
+- The sizes are asked first. Either status writes nothing.
+- An output that is an input or another output is the typed error `OutputAliased`:
+  `by-point`, `by-controls` or `bounds` that is `controls`, `points`, `feet`, the basis's
+  knots or one of the other two; and `spans` that is `reports`.
+- No point: a success that writes nothing.
+
+Nothing is allocated. Each point costs one evaluation of the curve to the second order and
+`(p + 2) × dimension` divisions.
 
 ## Outcomes of a call
 

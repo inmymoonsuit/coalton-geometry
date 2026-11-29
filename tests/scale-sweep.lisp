@@ -183,9 +183,47 @@ function of the exponent that returns the outputs. The run's source is kept, to 
     ((zerop index) '((-1020 -600 :refused) (-520 -510 :lost) (-400 400 :exact) (510 520 :limit) (600 1020 :refused)))
     (t '((-1020 -600 :refused) (-520 400 :exact) (510 510 :limit) (512 1020 :refused)))))
 
+(defun sweep-derivatives (call knots controls points feet point-power control-power)
+  "The derivatives of two feet of a cubic of the plane, with the powers they move by. A point with no derivative is a
+refusal of the run."
+  (let* ((search (nearest:make-search (basis:make-basis 3 knots 2) 2 60 4000))
+         (by-point (make-array 4 :element-type 'double-float :initial-element 0d0))
+         (by-controls (make-array 16 :element-type 'double-float :initial-element 0d0))
+         (bounds (make-array 4 :element-type 'double-float :initial-element 0d0))
+         (spans (indices 9 9)) (reports (indices 9 9))
+         (status (funcall call search controls points feet by-point by-controls spans bounds reports)))
+    (unless (eq status (coalton:coalton nearest:SearchSuccess))
+      (error "differentiate! returned ~A" status))
+    (unless (every #'zerop reports)
+      (error "differentiate! gave no derivative: reports ~S" reports))
+    (list (sweep-out "with respect to the point" by-point point-power)
+          (sweep-out "with respect to the control points" by-controls control-power)
+          (sweep-out "spans" spans 0)
+          (sweep-out "finite bounds" (reduce #'max bounds) 0 :kind :within :bound most-positive-double-float))))
+
 (defun sweep-roster ()
   "The entries."
   (append (list
+   ;; The parameter does not move with the scale of the curve and the points, so its derivatives
+   ;; move by the scale to the power -1. h is a product of two lengths: from 2^510 it cannot be
+   ;; held, and below 2^-520 the number added for underflow is all there is of its bound, so no
+   ;; derivative is shown. Both are limits: the derivatives themselves could be held.
+   (sweep-entry "derivatives of a foot, the curve and the points scaled"
+       (nearest:differentiate!) 1d-13
+       '((-1020 -600 :limit) (-520 400 :exact) (510 1000 :limit) (1020 1020 :refused))
+     (lambda (k)
+       (sweep-derivatives #'nearest:differentiate! (doubles 0d0 0d0 0d0 0d0 1d0 1d0 1d0 1d0)
+                          (sweep-array (doubles 0.5d0 0.25d0 0.75d0 3d0 2d0 3.5d0 2.5d0 0.5d0) k)
+                          (sweep-array (doubles 1.5d0 4.5d0 0.875d0 1.875d0) k) (doubles 0.5d0 0.25d0) -1 -1)))
+   ;; With the knots scaled the parameter moves with them: its derivatives move by the scale, and
+   ;; h by the scale to the power -2, with the same two limits at the other ends.
+   (sweep-entry "derivatives of a foot, the knots scaled"
+       (nearest:differentiate!) 1d-13
+       '((-1020 -1020 :refused) (-1000 -510 :limit) (-400 520 :exact) (600 1020 :limit))
+     (lambda (k)
+       (sweep-derivatives #'nearest:differentiate! (sweep-array (doubles 1d0 1d0 1d0 1d0 2d0 2d0 2d0 2d0) k)
+                          (doubles 0.5d0 0.25d0 0.75d0 3d0 2d0 3.5d0 2.5d0 0.5d0)
+                          (doubles 1.5d0 4.5d0 0.875d0 1.875d0) (sweep-array (doubles 1.5d0 1.25d0) k) 1 1)))
    (sweep-entry "a basis and what it reads back, the knots scaled"
        (basis:make-basis basis:domain-start basis:domain-end basis:knots) 0d0
        '((-1020 1020 :exact))

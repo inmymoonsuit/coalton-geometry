@@ -1,6 +1,6 @@
 (asdf:defsystem "coalton-geometry"
-  :description "A general-purpose geometry library in Coalton: B-spline basis functions and curves with their derivatives, and the nearest parameter of a curve to a point. See ROADMAP.md for what follows."
-  :version "0.3.1"
+  :description "A general-purpose geometry library in Coalton: B-spline basis functions and curves with their derivatives, and the nearest parameter of a curve to a point with its derivatives. See ROADMAP.md for what follows."
+  :version "0.4.0"
   :license "MIT"
   :defsystem-depends-on ("coalton-asdf")
   :depends-on ("coalton")
@@ -34,7 +34,8 @@
                              (:ct-file "spline-curve-callers") (:file "spline-curve")
                              (:file "spline-nearest-reference")
                              (:ct-file "spline-nearest-callers") (:file "spline-nearest")
-                             (:file "aliasing") (:file "scale-sweep")
+                             (:file "spline-foot-derivatives")
+                             (:file "aliasing") (:file "scale-sweep") (:file "packages")
                              (:file "suite"))))
   :perform (asdf:test-op (operation system)
              (declare (ignore operation system))
