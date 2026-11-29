@@ -1,8 +1,8 @@
 # Batch plan
 
 State: reviewed and accepted by the library's first consumer on 2026-11-22. **Batches 1
-to 4 are built** (records: [batch 1](batch1.md), [batch 2](batch2.md),
-[batch 3](batch3.md), [batch 4](batch4.md), and [an outside audit of the three](batch3a.md)); nothing else is. [The roadmap](../ROADMAP.md) has the
+to 5 are built** (records: [batch 1](batch1.md), [batch 2](batch2.md),
+[batch 3](batch3.md), [batch 4](batch4.md), [batch 5](batch5.md), and [an outside audit of the three](batch3a.md)); nothing else is. [The roadmap](../ROADMAP.md) has the
 consumer's ranking this plan follows; [the design notes](design.md) have the decisions
 every batch rests on.
 
@@ -31,7 +31,7 @@ need, adjusted so that nothing is built before what it stands on.
 | 2, built | `spline/curve` | A point of a B-spline curve and its derivatives with respect to the parameter, with the weights that are its derivatives with respect to the control points. [Contract](spline-curve.md) | 1 |
 | 3, built | `spline/nearest` | The parameter of the nearest point of a spline curve to each of a batch of points, with its branch report. [Contract](spline-nearest.md) | 2 |
 | 4, built | `spline/nearest` | The derivatives of that parameter with respect to the point and the control points, each with a bound, and a report where there is none. [Its section](spline-nearest.md#derivatives-of-the-foot-asked-for-apart) | 3 |
-| 5 | `conic/ellipse` | Every foot of a point on an ellipse, the nearest and the farthest marked | nothing |
+| 5, built | `conic/ellipse` | Every foot of a point on an ellipse, the nearest and the farthest marked. [Contract](conic-ellipse.md) | nothing |
 | 6 | `conic/ellipse` | One foot followed along its branch from where it was, with the end of the branch reported | 5 |
 | 7 | `conic/ellipse` | The derivatives of a foot's angle in the point, the centre, the radii and the rotation | 5 |
 | 8 | `conic/ellipse` | The radius of curvature and the direction of leaving at an angle, with their derivatives | nothing |

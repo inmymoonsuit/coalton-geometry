@@ -196,7 +196,14 @@ expected of each pair that can be one array. An entry of (key :exempt reason) ha
          (let ((search (nearest:make-search (basis:make-basis 3 (doubles 0d0 0d0 0d0 0d0 1d0 1d0 1d0 1d0) 2) 2 40 2000)))
            (lambda (a) (nc:differentiate-code search (first a) (second a) (third a) (fourth a) (fifth a) (sixth a)
                                               (seventh a) (eighth a))))
-         '(((1 3) :refused) ((1 6) :refused) ((3 6) :refused) ((5 7) :refused)))))
+         '(((1 3) :refused) ((1 6) :refused) ((3 6) :refused) ((5 7) :refused)))
+   ;; The feet are twenty doubles a point and the points two, so the two have one length only
+   ;; when there is no point; then they can be one array, and the call refuses it.
+   (list "coalton-geometry/conic/ellipse:feet!"
+         (lambda () (list (doubles 0d0 0d0 5d0 2d0 0.8d0 0.6d0) (doubles) (doubles) (indices)))
+         (let ((search (ellipse:make-feet-search 44 600)))
+           (lambda (a) (ec:feet-code search (first a) (second a) 0d0 0d0 (third a) (fourth a))))
+         '(((1 2) :refused)))))
 
 (defun alias-missing (inventory keys)
   "Members of the inventory the roster does not name, and names in the roster that are not members."

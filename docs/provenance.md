@@ -96,6 +96,23 @@ can start from the values of degree `p - m` and be raised one degree at a time. 
 bound and its two underflow terms are derived in [the contract](spline-basis.md#the-error-bound)
 from Higham's model and are not taken from a text.
 
+**The feet of a point on an ellipse**, `src/conic/ellipse.ct`, entered 2026-11-29 before the
+code landed.
+
+| What | Where it was read | Form read | Status of the source |
+| --- | --- | --- | --- |
+| That a point has two feet on an ellipse from outside its evolute and four from inside, two becoming one on it | G. Glaeser, H. Stachel and B. Odehnal, *The Universe of Conics*, second edition, Springer, 2024, 9.3 | Mathematics and figures | A published book, all rights reserved; the fact is used, nothing is copied |
+| The foot equation as a trigonometric polynomial of the second order in the eccentric angle, with no root that is not a foot | P. Luo, *A Certified Interval Method for the Distance from a Point to an Ellipse*, preprint, 2026, DOI 10.21203/rs.3.rs-10613486/v1, section 2 | Mathematics. Its two algorithm boxes and its MATLAB source were not read | CC BY 4.0; not reviewed, so nothing here rests on its proofs: the equation is derived again in the contract |
+| That solving the quartic in closed form and Newton's iteration from a guess each lose feet or accuracy, and where | N. Chernov and S. Wijewickrema, *Algorithms for projecting points onto conics*, J. Comput. Appl. Math. 251 (2013), sections 2 and 3 | Prose and formulas; the paper has no listing. The code published beside it was not read | A published article; neither route is taken |
+
+**What those do not cover, because no text was read for it.** How the feet are found is
+this library's: the two tests of an arc from Taylor's theorem with the closed bound on the
+second derivative, the blocks of arcs on which the equation is monotone, the bound of a
+foot's angle from the least slope of its block, the origin about which no foot lies, and
+the treatment of an arc that cannot be resolved, and the form of the equation for a cosine
+and a sine that are not of one angle. All of it is derived in
+[the contract](conic-ellipse.md), as the spline search's was in its own.
+
 ## What was carried over
 
 The check runner, the dependency registration, the toolchain checker and the machinery of

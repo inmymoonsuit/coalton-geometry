@@ -2,6 +2,16 @@
 
 Changes a caller can meet.
 
+## 0.5.0 — 2026-11-29
+
+New package `coalton-geometry/conic/ellipse`: `make-feet-search`, with a depth and a budget,
+and `feet!` give, for a
+batch of points, every foot of each on an ellipse, each with its angle, a bound on the
+angle's error, its position and its distance, the nearest and the farthest marked, and a
+report where two are tied or where, near the ellipse's evolute, the feet cannot be counted.
+[Its contract](docs/conic-ellipse.md) has what is promised and the derivation, and
+[batch 5's record](docs/batch5.md) the measurements.
+
 ## 0.4.0 — 2026-11-29
 
 New call `differentiate!` in `coalton-geometry/spline/nearest`: for the parameter of a

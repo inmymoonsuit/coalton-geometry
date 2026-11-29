@@ -12,8 +12,9 @@ defect. [The batch plan](docs/plan.md)
 has the order of what follows. That consumer has reviewed batch 3 too and found no
 defect. The
 derivatives of the nearest parameter are built in batch 4 ([its record](docs/batch4.md)) and
-wait for that consumer's review. Next are the ellipse, the parabola and the ends of a
-spline, in the order the plan gives.
+wait for that consumer's review, as do [the feet of a point on an ellipse](docs/conic-ellipse.md),
+built in batch 5 ([its record](docs/batch5.md)). Next are a foot followed along its branch,
+the derivatives of a foot, the parabola and the ends of a spline, in the order the plan gives.
 
 ## Before a first module
 

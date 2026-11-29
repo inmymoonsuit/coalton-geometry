@@ -9,6 +9,7 @@
   (exact-nearest-reference-tests)
   (run-spline-nearest-tests)
   (run-foot-derivative-tests)
+  (run-conic-ellipse-tests)
   (run-aliasing-tests)
   (run-scale-sweep-tests)
   (run-package-tests)

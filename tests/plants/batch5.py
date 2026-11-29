@@ -1,0 +1,78 @@
+"""Planted defects for the feet of a point on an ellipse.
+
+    python tools/plants.py tests/plants/batch5.py
+
+Each is one edit to the module's source that a reader could make by mistake and that still
+compiles. Each is applied alone and must be noticed by the checks.
+"""
+
+SOURCE = "src/conic/ellipse.ct"
+
+PASS_MARKS = ("CONIC-ELLIPSE-KNOWN-PASS", "CONIC-ELLIPSE-REFUSALS-PASS", "CONIC-ELLIPSE-PASS", "CONIC-ELLIPSE-BATCH-PASS",
+              "ALIASING-ROSTER-PASS", "SCALE-SWEEP-PASS", "PUBLIC-PACKAGES-PASS", "CHECK-PASS safety=1")
+
+PLANTS = [
+    (SOURCE, "the foot equation with a sine where its last term has a cosine",
+     "    (arr:set! num n-e (+ (- (* alpha (* s c)) (* beta s)) (* gamma c)))",
+     "    (arr:set! num n-e (+ (- (* alpha (* s c)) (* beta s)) (* gamma s)))"),
+    (SOURCE, "the derivative of the foot equation with a sign lost",
+     "    (arr:set! num n-de (- (- (* alpha (* (- c s) (+ c s))) (* beta c)) (* gamma s))))",
+     "    (arr:set! num n-de (+ (- (* alpha (* (- c s) (+ c s))) (* beta c)) (* gamma s))))"),
+    (SOURCE, "an arc shown to hold no foot with nothing for how the equation bends",
+     "(* (* 0.5d0 m2) (* r r))",
+     "(* (* 0.0d0 m2) (* r r))"),
+    (SOURCE, "the least slope of a block taken to be the slope at a middle",
+     "       (let lam = (* (- (abs de) (+ e0 (* m2 r))) kept-down))",
+     "       (let lam = (* (- (abs de) (* 0.0d0 (+ e0 (* m2 r)))) kept-down))"),
+    (SOURCE, "a least foot called a greatest and a greatest a least",
+     "(if (< (arr:aref num n-bsig) 0.0d0) kind-least kind-greatest)",
+     "(if (> (arr:aref num n-bsig) 0.0d0) kind-least kind-greatest)"),
+    (SOURCE, "the point turned into the ellipse's frame the wrong way",
+     "    (let y0 = (- (* cosr py) (* sinr px)))",
+     "    (let y0 = (+ (* cosr py) (* sinr px)))"),
+    (SOURCE, "an angle past a half turn returned as it is",
+     "       (let reduced = (> at half-turn))",
+     "       (let reduced = (> at turn))"),
+    (SOURCE, "the farthest of the least feet marked the nearest",
+     "    (let nearest = (extreme store kind-least -1.0d0))",
+     "    (let nearest = (extreme store kind-least 1.0d0))"),
+    (SOURCE, "the tie left out of the test for a second foot as near",
+     "(+ (arr:aref found (+ (* 4 best) 3)) (arr:aref (.num store) n-tie))",
+     "(+ (arr:aref found (+ (* 4 best) 3)) (* 0.0d0 (arr:aref (.num store) n-tie)))"),
+    (SOURCE, "the nearest marked whatever an unresolved arc may hold",
+     "           (> (arr:aref num n-umin)",
+     "           (> math:infinity"),
+    (SOURCE, "a radius of zero accepted",
+     "    (unless (and (> a 0.0d0) (> b 0.0d0))",
+     "    (unless (and (>= a 0.0d0) (> b 0.0d0))"),
+    (SOURCE, "marks accepted when they are too long",
+     "(cl:= (cl:length marks) (cl:* 8 count))",
+     "(cl:>= (cl:length marks) (cl:* 8 count))"),
+    (SOURCE, "the feet allowed to be the array of points",
+     "(or (unsafe-pointer-eq? feet ellipse) (unsafe-pointer-eq? feet points))",
+     "(or (unsafe-pointer-eq? feet ellipse) (unsafe-pointer-eq? feet ellipse))"),
+    (SOURCE, "only the first coordinate of the points looked at for a number that is not finite",
+     "      (unless (finite? (arr:aref points k))",
+     "      (unless (finite? (arr:aref points (* 0 k)))"),
+    (SOURCE, "a foot's position turned the wrong way",
+     "(+ (arr:aref num n-cx) (- (* cosr u) (* sinr v)))",
+     "(+ (arr:aref num n-cx) (+ (* cosr u) (* sinr v)))"),
+    (SOURCE, "the distance formed with a cosine in its second coordinate",
+     "    (let v = (* (arr:aref num n-rb) (sin angle)))",
+     "    (let v = (* (arr:aref num n-rb) (cos angle)))"),
+    (SOURCE, "the sine left out of the length of the pair",
+     "    (arr:set! num n-alpha (* (+ (* cosr cosr) (* sinr sinr)) (* (- a b) (+ a b))))",
+     "    (arr:set! num n-alpha (* (+ (* cosr cosr) (* 0.0d0 (* sinr sinr))) (* (- a b) (+ a b))))"),
+    (SOURCE, "a rotation of no direction accepted",
+     "    (when (and (zero? cosr) (zero? sinr))",
+     "    (when (and (zero? cosr) (< sinr 0.0d0))"),
+    (SOURCE, "the error of the equation with nothing for the rounding of the point in the ellipse's frame",
+     "    (let e0 = (+ (+ (* (* (+ a b) ex) kept-up) (* relative size)) tiny))",
+     "    (let e0 = (+ (+ (* (* (* 0.0d0 (+ a b)) ex) kept-up) (* relative size)) tiny))"),
+    (SOURCE, "the feet written in decreasing order of the angle",
+     "(< (arr:aref found (* 4 k)) (arr:aref found (* 4 (- k 1))))",
+     "(> (arr:aref found (* 4 k)) (arr:aref found (* 4 (- k 1))))"),
+    (SOURCE, "the sign of the equation after an unresolved arc taken from the arc before it",
+     "(if (== (arr:aref state s-prev) 1) (arr:aref num n-psign) (certain-sign store low))",
+     "(if (>= (arr:aref state s-prev) 1) (arr:aref num n-psign) (certain-sign store low))"),
+]

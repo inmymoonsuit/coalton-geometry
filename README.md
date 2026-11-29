@@ -13,8 +13,9 @@ values, parameters and reports into arrays the caller owns. Tolerances, units an
 conventions belong to the caller: nothing here chooses one. No application code is loaded
 or required.
 
-**Status: three modules built**, all of them on splines, the last with the derivatives of
-its answer. The ellipse and the parabola come next: [the batch plan](docs/plan.md) has what follows and [the roadmap](ROADMAP.md)
+**Status: four modules built**: three on splines, the last with the derivatives of its
+answer, and the feet of a point on an ellipse. More of the ellipse and the parabola come
+next: [the batch plan](docs/plan.md) has what follows and [the roadmap](ROADMAP.md)
 what each waits for.
 
 | Package | What it gives | Contract |
@@ -22,6 +23,7 @@ what each waits for.
 | `coalton-geometry/spline/basis` | The basis functions of a knot vector that are not zero at a parameter, and their derivatives to any order, into caller-owned arrays | [docs/spline-basis.md](docs/spline-basis.md) |
 | `coalton-geometry/spline/curve` | A point of a curve in any dimension and its derivatives with respect to the parameter, with the basis rows that are its derivatives with respect to the control points | [docs/spline-curve.md](docs/spline-curve.md) |
 | `coalton-geometry/spline/nearest` | For a batch of points, the parameter of the curve nearest to each, shown to be the nearest of the whole curve, with a report of an end, a tie or an answer that could not be shown | [docs/spline-nearest.md](docs/spline-nearest.md) |
+| `coalton-geometry/conic/ellipse` | For a batch of points, every foot of each on an ellipse: its angle with a bound on its error, its position and its distance, the nearest and the farthest marked, and a report of a tie or of feet that cannot be counted | [docs/conic-ellipse.md](docs/conic-ellipse.md) |
 
 It is the sister of [coalton-linalg](https://github.com/inmymoonsuit/coalton-linalg),
 numerical linear algebra in Coalton, and is built to the same rules: contracts written
@@ -51,6 +53,7 @@ reference.
 | `tests/spline-nearest.lisp`, `tests/spline-nearest-callers.ct`, `tests/spline-nearest-reference.lisp` | The search against its promises, with an exact reference that isolates the roots of a polynomial in rationals |
 | `tests/representation-subject.ct`, `tests/representation-callers.ct`, `tests/representation.lisp` | How a point can be stored, measured on the pinned compiler; [the design notes](docs/design.md) rest on it |
 | `tests/spline-foot-derivatives.lisp` | The derivatives of a foot against exact arithmetic and against the feet of nearby points |
+| `tests/conic-ellipse.lisp`, `tests/conic-ellipse-callers.ct` | The feet on an ellipse against an exact count of them and against the foot equation in rational intervals |
 | `tests/aliasing.lisp`, `tests/scale-sweep.lisp` | The two [rosters](docs/rosters.md), which every exported call answers |
 | `public-packages.sexp`, `tests/packages.lisp` | The library's public packages as data, for a consumer's own checks to read, and the check that holds the list to the sources |
 | `scripts/`, `tools/`, `toolchain.lock.json` | The check runner, the pinned toolchain it verifies, and the runner for planted defects |

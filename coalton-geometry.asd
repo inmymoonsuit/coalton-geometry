@@ -1,6 +1,6 @@
 (asdf:defsystem "coalton-geometry"
-  :description "A general-purpose geometry library in Coalton: B-spline basis functions and curves with their derivatives, and the nearest parameter of a curve to a point with its derivatives. See ROADMAP.md for what follows."
-  :version "0.4.0"
+  :description "A general-purpose geometry library in Coalton: B-spline basis functions and curves with their derivatives, and the nearest parameter of a curve to a point with its derivatives, and the feet of a point on an ellipse. See ROADMAP.md for what follows."
+  :version "0.5.0"
   :license "MIT"
   :defsystem-depends-on ("coalton-asdf")
   :depends-on ("coalton")
@@ -15,7 +15,9 @@
   :components ((:module "src" :serial t
                 :components ((:ct-file "scaled")
                              (:module "spline" :serial t
-                              :components ((:ct-file "basis") (:ct-file "curve") (:ct-file "nearest")))))))
+                              :components ((:ct-file "basis") (:ct-file "curve") (:ct-file "nearest")))
+                             (:module "conic" :serial t
+                              :components ((:ct-file "ellipse")))))))
 
 (asdf:defsystem "coalton-geometry/tests"
   :description "Each module against its contract, the two rosters over every exported call, and how a point can be stored, measured."
@@ -35,6 +37,7 @@
                              (:file "spline-nearest-reference")
                              (:ct-file "spline-nearest-callers") (:file "spline-nearest")
                              (:file "spline-foot-derivatives")
+                             (:ct-file "conic-ellipse-callers") (:file "conic-ellipse")
                              (:file "aliasing") (:file "scale-sweep") (:file "packages")
                              (:file "suite"))))
   :perform (asdf:test-op (operation system)

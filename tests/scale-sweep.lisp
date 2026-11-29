@@ -201,9 +201,42 @@ refusal of the run."
           (sweep-out "spans" spans 0)
           (sweep-out "finite bounds" (reduce #'max bounds) 0 :kind :within :bound most-positive-double-float))))
 
+(defun sweep-feet (call conic points)
+  "The feet of three points on an ellipse, with the powers they move by. A point whose feet are not all found is a
+refusal of the run."
+  (let* ((search (ellipse:make-feet-search 44 600))
+         (feet (make-array 60 :element-type 'double-float :initial-element 0d0))
+         (marks (make-array 24 :element-type '(unsigned-byte 62) :initial-element 9))
+         (status (funcall call search conic points 0d0 0d0 feet marks)))
+    (unless (eq status (coalton:coalton ellipse:EllipseSuccess))
+      (error "feet! returned ~A" status))
+    (unless (loop :for i :below 3 :always (zerop (aref marks (+ (* 8 i) 3))))
+      (error "feet! did not resolve every point: marks ~S" marks))
+    ;; An angle is promised to within its bound and not bit for bit. Where the number added for
+    ;; underflow is most of that bound, the bound is wide and says so: such a run is a refusal.
+    (unless (loop :for i :below 3 :always
+              (loop :for j :below (aref marks (* 8 i)) :always (<= (aref feet (+ (* 20 i) (* 5 j) 1)) 1d-11)))
+      (error "feet! enclosed an angle no better than ~S" 1d-11))
+    (flet ((column (k) (coerce (loop :for i :below 3 :append
+                                 (loop :for j :below (aref marks (* 8 i)) :collect (aref feet (+ (* 20 i) (* 5 j) k))))
+                               '(simple-array double-float (*)))))
+      (list (sweep-out "angles" (column 0) 0) (sweep-out "marks" marks 0)
+            (sweep-out "x" (column 2) 1) (sweep-out "y" (column 3) 1) (sweep-out "distances" (column 4) 1)
+            (sweep-out "finite bounds" (reduce #'max (column 1)) 0 :kind :within :bound 1d0)))))
+
 (defun sweep-roster ()
   "The entries."
   (append (list
+   ;; An ellipse about the origin, its radii and the points scaled: no angle moves. The foot
+   ;; equation is a product of two lengths: from 2^510 it cannot be held, and below 2^-510 the
+   ;; number added for underflow is most of its error, so that an angle is enclosed loosely or
+   ;; not at all. Both are limits.
+   (sweep-entry "feet on an ellipse, the radii and the points scaled"
+       (ellipse:feet!) 1d-13
+       '((-1020 -1020 :refused) (-1000 -512 :limit) (-510 -510 :close) (-400 400 :exact) (510 1020 :limit))
+     (lambda (k)
+       (sweep-feet #'ellipse:feet! (doubles 0d0 0d0 (sweep-number 5d0 k) (sweep-number 2d0 k) 0.8775825618903728d0 0.479425538604203d0)
+                   (sweep-array (doubles 6d0 3d0 1d0 0.5d0 -3d0 7d0) k))))
    ;; The parameter does not move with the scale of the curve and the points, so its derivatives
    ;; move by the scale to the power -1. h is a product of two lengths: from 2^510 it cannot be
    ;; held, and below 2^-520 the number added for underflow is all there is of its bound, so no
