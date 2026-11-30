@@ -19,7 +19,7 @@ body turns past a half turn. This module is those, on unit quaternions.
 | Batch | What | State |
 | --- | --- | --- |
 | 11 | The exponential, from a rotation vector to a unit quaternion; the logarithm, back; the composition of two; a rotation applied to a vector | Built. [The contract below](#batch-11-the-exponential-the-logarithm-composition-and-action) |
-| 12 | The right and left Jacobians of the exponential, and their inverses, which are the Jacobians of the logarithm | Scope only: [what it will hold](#batch-12-the-jacobians) |
+| 12 | The right and left Jacobians of the exponential, their inverses, which are the Jacobians of the logarithm, and the matrix of a rotation | [Its contract](#batch-12-the-jacobians); not built |
 | 13 | The angle of a rotation about a given axis, followed continuously across whole turns | Scope only: [what it will hold](#batch-13-an-angle-followed-about-an-axis) |
 
 **Not in scope:** rotation matrices as a stored form, Euler angles, rigid motions (a
@@ -173,21 +173,127 @@ through the exponential, so an arctangent worse than that would fail it.
 
 ## Batch 12: the Jacobians
 
-*Scope only; its contract is written before it is built.*
+*Contract, 2026-11-30; not built.* Three calls, with the statuses, the reports and the
+rules of [batch 11](#batch-11-the-exponential-the-logarithm-composition-and-action).
 
-With `Exp` the exponential above and `⊕` the composition on the right, `q ⊕ δ = q Exp(δ)`:
+A rotation is moved a little in one of two ways: by a small rotation applied after it in
+its own frame, `q Exp(δ)`, or before it in the fixed frame, `Exp(δ) q`. The first is the
+**right** side and the second the **left**. A matrix is nine doubles, a row after a row.
 
-- **The right Jacobian** `J_r(v)`, three by three: `Exp(v + δ) ≈ Exp(v) Exp(J_r(v) δ)`.
-- **The left Jacobian** `J_l(v) = J_r(v)ᵀ = J_r(-v)`: `Exp(v + δ) ≈ Exp(J_l(v) δ) Exp(v)`.
-- **Their inverses**, which are the Jacobians of the logarithm, and do not exist at a
-  whole turn, which is reported.
-- **The Jacobians of composition and of action** in each argument, which are rotations
-  and skew matrices and need no series.
+### The Jacobians of the exponential
 
-Their closed forms have coefficients `(1 - cos θ) / θ²` and `(θ - sin θ) / θ³`, which lose
-their last places to cancellation at a small angle. The first is `2 sin²(θ / 2) / θ²` and
-needs no series. The second, and the inverse's, are taken from their series below an
-angle that the contract will derive, with the error of both forms on each side of it.
+`jacobian!(vectors, side, out, reports) -> RotationStatus`
+
+`side` is `side-right` (0) or `side-left` (1); anything else is the status
+`RotationBadSide`. For each rotation vector `v`, with `θ = |v|` and `[v]` the matrix of
+`x ↦ v × x`, `out` is the three by three matrix
+
+    J_r(v)  =  I  -  a [v]  +  b [v]²        J_l(v)  =  I  +  a [v]  +  b [v]²
+
+    a  =  (1 - cos θ) / θ²        b  =  (θ - sin θ) / θ³
+
+for which, to the first order in a small `δ`,
+
+    Exp(v + δ)  =  Exp(v) Exp(J_r(v) δ)  =  Exp(J_l(v) δ) Exp(v)
+
+`J_l` is the transpose of `J_r`, and is `J_r(-v)`. At `v = 0` both are the identity.
+
+**How the two coefficients are computed.** `a` is `2 sin²(θ / 2) / θ²`, in which nothing is
+subtracted: it is good to a few last places at every angle. `b` has no such form. As
+written, its numerator is the difference of two numbers that agree to `θ² / 6` of
+themselves, so it loses `12 / θ²` roundings, and below `θ = 1` it is taken instead from
+its series,
+
+    b  =  1/6 - θ²/120 + θ⁴/5040 - ...  =  Σ (-1)^n θ^(2n) / (2n + 3)!
+
+summed to the term in `θ^16`, the first left out being below `2^-54` of the sum there. At
+`θ = 1` the written form has lost under four places of fifty-three, and it loses fewer
+above.
+
+**Promised:** each of the nine numbers is within `2^-46 (1 + θ)` of exact.
+
+### The Jacobians of the logarithm
+
+`jacobian-inverse!(vectors, side, out, reports) -> RotationStatus`
+
+The inverse of the matrix above, which is the derivative of the logarithm: for
+`v = Log(q)`, `Log(q Exp(δ)) = v + J_r⁻¹(v) δ` to the first order, and
+`Log(Exp(δ) q) = v + J_l⁻¹(v) δ`.
+
+    J_r⁻¹(v)  =  I  +  ½ [v]  +  c [v]²        J_l⁻¹(v)  =  I  -  ½ [v]  +  c [v]²
+
+    c  =  ( 1 - (θ / 2) cot(θ / 2) ) / θ²
+
+`c` loses `24 / θ²` roundings to its subtraction, and below `θ = 1` it is taken from its
+series, whose coefficients are the Bernoulli numbers',
+
+    c  =  1/12 + θ²/720 + θ⁴/30240 + ...  =  Σ |B_2n| θ^(2n - 2) / (2n)!
+
+summed to the term in `θ^22`, the first left out being below `2^-54` of the sum there.
+
+**The inverse does not exist at a whole turn**, `θ = 2π` and its multiples, where the
+exponential folds every axis onto no rotation at all; there `cot(θ / 2)` has a pole. No
+double is such a `θ`, and near one the matrix is large and its last places are lost in
+proportion. With `m = (θ / 2)² / sin²(θ / 2)`, which is one at a small angle and grows
+without limit toward a whole turn:
+
+| | | |
+| --- | --- | --- |
+| 0 | `rotation-given` | The matrix is written |
+| 4 | `rotation-near-whole-turn` | `m` is above `2^20`. **The matrix is written**, and is good to fewer places than the promise below would leave it at `m = 2^20`, which is twenty-six |
+| 1 | `rotation-not-held` | A number of it is too large to hold |
+
+A rotation vector from `log!` is at most a half turn long, where `m` is at most `π² / 4`.
+
+**Promised:** each of the nine numbers is within `2^-46 (1 + θ) m` of exact.
+
+### The matrix of a rotation
+
+`matrix!(quaternions, out, reports) -> RotationStatus`
+
+For each quaternion `q = (w, x, y, z)`, the three by three matrix `R(q)` with
+`rotate!`'s `x' = R(q) x`:
+
+    | w² + x² - y² - z²    2 (x y - w z)        2 (x z + w y)     |
+    | 2 (x y + w z)        w² - x² + y² - z²    2 (y z - w x)     |
+    | 2 (x z - w y)        2 (y z + w x)        w² - x² - y² + z² |
+
+As `rotate!` does, it takes the quaternion as given: for one of length `λ` it is `λ²`
+times a rotation matrix. **Promised:** each number within `2^-50 |q|²` of exact.
+
+It is here because **the Jacobians of composition and of action are it and its
+transpose**, and need no call of their own. With increments on the right:
+
+| Of | In | Is |
+| --- | --- | --- |
+| `a b` | `a` | `R(b)ᵀ` |
+| `a b` | `b` | `I` |
+| `R(q) x` | `q` | `-R(q) [x]` |
+| `R(q) x` | `x` | `R(q)` |
+| the inverse of `q` | `q` | `-R(q)` |
+
+### How it will be checked
+
+- **Exact references.** Each matrix against its formula in rational intervals, the sine
+  and the cosine from their summed series, and below the angle where that sum is too
+  coarse from the first terms of the series of `a`, `b` and `c` with the next as the
+  bound.
+- **The meaning.** A formula evaluated exactly can still be the wrong formula. So each
+  Jacobian is held to the thing it is the derivative of, in the same exact arithmetic:
+  `Exp(v + δ)` against `Exp(v) Exp(J_r δ)` for a rational `δ` of `2^-40`, to the second
+  order; and the inverse against the matrix it inverts, the product being the identity.
+- **The edges.** Both sides of `θ = 1`, where the series hand over; zero and angles not
+  normal; a half turn; angles approaching a whole turn until the report is given, and the
+  first double on each side of one.
+- **The two rosters, planted defects, allocation**, as for every batch.
+
+### Where it is read
+
+Solà, Deray and Atchuthan: the definition of the two Jacobians, II-G; their closed forms
+for rotations of space, equations 143 to 147; the blocks of composition and action, 140
+to 142, 150 and 151. Todesco and Brüls, 5.1, for why the closed forms fail at a small
+angle. The series' coefficients are the factorials' and the Bernoulli numbers', and the
+angle at which each hands over is derived above, not taken from either paper.
 
 ## Batch 13: an angle followed about an axis
 
@@ -214,5 +320,5 @@ editions.
    not determined is which of two, and the report says so.
 2. **`rotate!` does not divide by the square of the quaternion's length.** It keeps the
    call a formula with a bound, and leaves drift to `normalize!`.
-3. **No call takes or returns a rotation matrix.** One is nine numbers a caller forms from
-   `rotate!` on the three axes, if it wants it.
+3. **No call takes a rotation matrix**, and batch 11 returns none. Batch 12 returns one,
+   because the Jacobians of composition and of action are it.
