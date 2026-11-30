@@ -60,6 +60,17 @@ until then.
   it, and the right end of the domain belongs to the last span.
 - **Degree, not order.** A cubic has degree 3.
 
+## Where every routine is tried
+
+**Every routine's fixtures and its entries of the scale sweep start at the smallest
+number the format has, `2^-1074`, and reach the largest input its promise allows.** Not a
+few of the smallest: one. Half of the smallest number rounds to nothing, a product of two
+small numbers is nothing, and a length of a few of them has no places; each of those was a
+defect here that fixtures a little higher did not see. A number that small is still an
+exact input. The scale sweep refuses an entry whose least input, at the lowest scale it
+runs at, is above that, unless the entry is named with a reason that its contract gives
+too; [the rosters' page](docs/rosters.md) has the two that are.
+
 ## Rotations
 
 Fixed with [the rotations module's contract](docs/rotation.md#conventions).

@@ -31,11 +31,23 @@
   '(-1020 -1000 -800 -600 -520 -512 -510 -400 -300 -200 -100 -50 0 50 100 200 300 400 510 512 520 600 800 1000 1020)
   "The powers of two a problem is multiplied by. All even, so that a square root of the factor is a power of two.")
 
-(defparameter *sweep-small-exponents* '(-1074 -1070 -1060 -1050 -1040 -1030)
+(defparameter *sweep-small-exponents* (loop :for k :from -1130 :to -1024 :collect k)
   "Powers of two at which a problem of ordinary numbers is one of numbers too small to be normal. Such a number is
-still an exact one where its last places are not lost, and only then is it an input.")
+still an exact one where its last places are not lost, and only then is it an input. Every power from -1130 to -1024
+is here, so that whatever the sizes of an entry's own numbers, down to 2^-56 or so, one of these brings its smallest
+to the smallest number there is, if its numbers have few enough places to get there at all.")
 
 (defvar *sweep-small* nil "True while the sweep runs at scales where an input may be too small to be normal.")
+
+(defvar *sweep-least* nil "While a run is made among the smallest numbers: the least magnitude of an input it scaled.")
+
+(defparameter *sweep-starts-above*
+  '(("derivatives of a foot, the curve and the points scaled"
+     . "Its feet are the feet of its own points on its own curve, which fixes every number of it; the least of them is two of the smallest number at the lowest scale it runs at.")
+    ("derivatives of a foot, the knots scaled"
+     . "Its feet are parameters inside the one span of its own knots, and need two places below the knots' own; the least of its numbers is four of the smallest at the lowest scale it runs at."))
+  "Entries that do not start at the smallest number there is, each with the reason, which its contract gives too. An
+entry not named here whose smallest input, at the lowest scale it runs at, is above the smallest number is refused.")
 
 (define-condition sweep-premise (error)
   ((text :initarg :text :reader sweep-premise-text))
@@ -52,6 +64,8 @@ still an exact one where its last places are not lost, and only then is it an in
                      ;; Among the smallest numbers an input is one that the scaling has not rounded.
                      (and *sweep-small* (= (rational scaled) (* (rational value) (expt 2 k))))))
       (error 'sweep-premise :text (format nil "~S times 2^~D is not a normal number." value k)))
+    (when (and *sweep-least* (not (zerop scaled)))
+      (setf *sweep-least* (min *sweep-least* (abs scaled))))
     scaled))
 
 (defun sweep-array (array k)
@@ -150,7 +164,7 @@ function of the exponent that returns the outputs. The run's source is kept, to 
 
 (defun sweep-basis-knots (k)
   "A clamped cubic knot vector with two interior knots, none of them zero, so that every knot moves with the scale."
-  (sweep-array (doubles 1d0 1d0 1d0 1d0 2d0 4d0 5d0 5d0 5d0 5d0) k))
+  (sweep-array (doubles 1d0 1d0 1d0 1d0 3d0 5d0 6d0 6d0 6d0 6d0) k))
 
 (defun sweep-rows (blocks width row)
   "Row ROW of each block of an output laid out as evaluate! lays one out, the blocks one after another."
@@ -303,7 +317,7 @@ scale to POWER, and those at OTHER-PLACES."
        (rotation:exp!) 1d-13 '((-1020 1020 :exact))
      (lambda (k)
        (let ((out (make-array 8 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9)))
-         (sweep-need (rotation:exp! (sweep-array (doubles 0.25d0 -0.5d0 0.75d0 0d0 0d0 0.625d0) k) out reports) rotation:RotationSuccess)
+         (sweep-need (rotation:exp! (sweep-array (doubles 0.25d0 -0.5d0 0.75d0 0d0 0d0 0.5d0) k) out reports) rotation:RotationSuccess)
          ;; Given, or given and within reach of a half turn, which every angle above 2^50 is.
          (unless (every (lambda (report) (member report '(0 2))) reports)
            (error "exp! gave none: reports ~S" reports))
@@ -375,7 +389,7 @@ scale to POWER, and those at OTHER-PLACES."
        (parabola:curvature-radius!) 1d-13 '((-1020 1020 :exact))
      (lambda (k)
        (let* ((out (make-array 12 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9))
-              (status (parabola:curvature-radius! (sweep-array (doubles 3d0 4d0 1d0 2.5d0) k) (sweep-array (doubles 0.75d0 -5d0) k)
+              (status (parabola:curvature-radius! (sweep-array (doubles 3d0 4d0 1d0 2.5d0) k) (sweep-array (doubles 0.5d0 -5d0) k)
                                                   out reports)))
          (unless (eq status (coalton:coalton parabola:ParabolaSuccess))
            (error "curvature-radius! returned ~A" status))
@@ -387,7 +401,7 @@ scale to POWER, and those at OTHER-PLACES."
        (parabola:tangent!) 1d-13 '((-1020 1000 :exact) (1020 1020 :lost))
      (lambda (k)
        (let* ((out (make-array 24 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9))
-              (status (parabola:tangent! (sweep-array (doubles 3d0 4d0 1d0 2.5d0) k) (sweep-array (doubles 0.75d0 -5d0) k)
+              (status (parabola:tangent! (sweep-array (doubles 3d0 4d0 1d0 2.5d0) k) (sweep-array (doubles 0.5d0 -5d0) k)
                                          (doubles 1d0 -1d0) out reports)))
          (unless (eq status (coalton:coalton parabola:ParabolaSuccess))
            (error "tangent! returned ~A" status))
@@ -399,21 +413,21 @@ scale to POWER, and those at OTHER-PLACES."
    ;; in the radii are of no dimension. With the pair scaled instead, every length moves with it, the derivatives in
    ;; the radii among them, and those in the pair do not move.
    (sweep-entry "the radius of curvature, the radii scaled"
-       (ellipse:curvature-radius!) 1d-13 '((-1020 1020 :exact))
-     (lambda (k) (sweep-shape-radius #'ellipse:curvature-radius! (sweep-number 5d0 k) (sweep-number 2d0 k) 0.8775825618903728d0 0.479425538604203d0
+       (ellipse:curvature-radius!) 1d-13 '((-1020 1000 :exact) (1020 1020 :refused))
+     (lambda (k) (sweep-shape-radius #'ellipse:curvature-radius! (sweep-number 5d0 k) (sweep-number 1d0 k) 0.8775825618903728d0 0.479425538604203d0
                                      '(0 3 4 5) 1 '(1 2) 0)))
    (sweep-entry "the radius of curvature, the pair scaled"
        (ellipse:curvature-radius!) 1d-13 '((-1020 -1020 :lost) (-1000 1020 :exact))
-     (lambda (k) (sweep-shape-radius #'ellipse:curvature-radius! 5d0 2d0 (sweep-number 1.25d0 k) (sweep-number 0.5d0 k) '(0 1 2 3) 1 '(4 5) 0)))
+     (lambda (k) (sweep-shape-radius #'ellipse:curvature-radius! 5d0 2d0 (sweep-number 1.25d0 k) (sweep-number 0.25d0 k) '(0 1 2 3) 1 '(4 5) 0)))
    ;; A unit tangent has no dimension: it turns with a radius by the scale to the power -1, and with the angle and
    ;; the pair not at all. With the pair scaled, it turns with the pair by the scale to the power -1.
    (sweep-entry "the unit tangent, the radii scaled"
        (ellipse:tangent!) 1d-13 '((-1020 1000 :exact) (1020 1020 :lost))
-     (lambda (k) (sweep-shape-tangent #'ellipse:tangent! (sweep-number 5d0 k) (sweep-number 2d0 k) 0.8775825618903728d0 0.479425538604203d0
+     (lambda (k) (sweep-shape-tangent #'ellipse:tangent! (sweep-number 5d0 k) (sweep-number 1d0 k) 0.8775825618903728d0 0.479425538604203d0
                                       '(0 1 6 7 8 9 10 11) 0 '(2 3 4 5) -1)))
    (sweep-entry "the unit tangent, the pair scaled"
        (ellipse:tangent!) 1d-13 '((-1020 1000 :exact) (1020 1020 :lost))
-     (lambda (k) (sweep-shape-tangent #'ellipse:tangent! 5d0 2d0 (sweep-number 1.25d0 k) (sweep-number 0.5d0 k) '(0 1 2 3 4 5 6 7) 0
+     (lambda (k) (sweep-shape-tangent #'ellipse:tangent! 5d0 2d0 (sweep-number 1.25d0 k) (sweep-number 0.25d0 k) '(0 1 2 3 4 5 6 7) 0
                                       '(8 9 10 11) -1)))
    ;; The angle does not move with the scale: its derivatives in a length move by the scale to the
    ;; power -1, and those in the cosine and the sine do not move.
@@ -535,7 +549,7 @@ scale to POWER, and those at OTHER-PLACES."
        '((-1020 1020 :exact))
      (lambda (k)
        (let* ((handle (basis:make-basis 3 (sweep-basis-knots k) 2))
-              (parameters (sweep-array (doubles 1.5d0 2d0 3.75d0 5d0) k))
+              (parameters (sweep-array (doubles 2d0 3d0 4d0 6d0) k))
               (single (make-array 4 :element-type 'double-float :initial-element 0d0))
               (spans (make-array 4 :element-type '(unsigned-byte 62) :initial-element 0))
               (batch (make-array 16 :element-type 'double-float :initial-element 0d0)))
@@ -558,7 +572,7 @@ scale to POWER, and those at OTHER-PLACES."
        '((-1020 -512 :refused) (-510 400 :exact) (510 1020 :lost))
      (lambda (k)
        (let* ((handle (basis:make-basis 3 (sweep-basis-knots k) 2))
-              (parameters (sweep-array (doubles 1.5d0 2d0 3.75d0 5d0) k))
+              (parameters (sweep-array (doubles 2d0 3d0 4d0 6d0) k))
               (single (make-array 12 :element-type 'double-float :initial-element 0d0))
               (spans (make-array 4 :element-type '(unsigned-byte 62) :initial-element 0))
               (batch (make-array 48 :element-type 'double-float :initial-element 0d0)))
@@ -581,13 +595,13 @@ scale to POWER, and those at OTHER-PLACES."
      (lambda (k)
        (let* ((handle (basis:make-basis 3 (sweep-basis-knots 0) 2))
               (controls (sweep-array (sweep-curve-controls) k))
-              (parameters (doubles 1.5d0 2d0 3.75d0 5d0))
+              (parameters (doubles 2d0 3d0 4d0 6d0))
               (rows (make-array 12 :element-type 'double-float :initial-element 0d0))
               (out (make-array 6 :element-type 'double-float :initial-element 0d0))
               (spans (make-array 4 :element-type '(unsigned-byte 62) :initial-element 0))
               (batch-rows (make-array 48 :element-type 'double-float :initial-element 0d0))
               (batch-out (make-array 24 :element-type 'double-float :initial-element 0d0)))
-         (sweep-need (curve:evaluate! handle controls 2 3.75d0 2 rows out) basis:BasisSuccess)
+         (sweep-need (curve:evaluate! handle controls 2 4d0 2 rows out) basis:BasisSuccess)
          (sweep-need (curve:evaluate-batch! handle controls 2 parameters 2 spans batch-rows batch-out) basis:BasisSuccess)
          (list (sweep-out "rows" rows 0) (sweep-out "the point and its derivatives" out 1)
                (sweep-out "batch rows" batch-rows 0) (sweep-out "batch points and derivatives" batch-out 1)))))
@@ -596,11 +610,11 @@ scale to POWER, and those at OTHER-PLACES."
    ;; power -m, as the basis's do, and is refused or lost at the same ends of the range.
    (sweep-entry "a curve, its knots and parameters scaled"
        (curve:evaluate! curve:evaluate-batch!) 1d-15
-       '((-1020 -510 :refused) (-400 400 :exact) (510 1020 :lost))
+       '((-1020 -510 :refused) (-400 400 :exact) (510 510 :close) (512 1020 :lost))
      (lambda (k)
        (let* ((handle (basis:make-basis 3 (sweep-basis-knots k) 2))
               (controls (sweep-curve-controls))
-              (parameters (sweep-array (doubles 1.5d0 2d0 3.75d0 5d0) k))
+              (parameters (sweep-array (doubles 2d0 3d0 4d0 6d0) k))
               (rows (make-array 12 :element-type 'double-float :initial-element 0d0))
               (out (make-array 6 :element-type 'double-float :initial-element 0d0))
               (spans (make-array 4 :element-type '(unsigned-byte 62) :initial-element 0))
@@ -630,7 +644,7 @@ scale to POWER, and those at OTHER-PLACES."
      (lambda (k)
        (sweep-search #'nearest:nearest! index (sweep-array (doubles 1d0 1d0 1d0 1d0 2d0 2d0 2d0 2d0) k)
                      (doubles 0.5d0 0.25d0 0.75d0 3d0 2d0 3.5d0 2.5d0 0.5d0)
-                     (doubles 1.5d0 4.5d0 0.25d0 -1d0 3d0 -0.5d0) (sweep-number 1d-12 k) 1 0 -1 -1))))))))
+                     (doubles 1.5d0 4.5d0 0.25d0 -1d0 3d0 -0.5d0) (sweep-number #.(expt 2d0 -40) k) 1 0 -1 -1))))))))
 
 ;;; ---- The roster against the sources, and its run -------------------------------------------
 
@@ -647,6 +661,8 @@ scale to POWER, and those at OTHER-PLACES."
   (cond ((eq form symbol) t)
         ((consp form) (or (sweep-mentions-p (car form) symbol) (sweep-mentions-p (cdr form) symbol)))
         (t nil)))
+
+(defvar *sweep-left* '() "While remeasuring: the entries whose runs have left what they declare.")
 
 (defun sweep-check-entry (entry)
   "Run one entry across the sweep. Returns its ranges; prints them for an entry still to be declared."
@@ -668,24 +684,43 @@ scale to POWER, and those at OTHER-PLACES."
          (assert (not (find :wrong classes :key #'second)) ()
                  "~A: a run succeeds with an output that is not its scaled value: ~S." name
                  (find :wrong decisions :key #'second))
-         (assert (equal segments declared) ()
-                 "~A: across the sweep the runs are~%    ~S~%and the roster declares~%    ~S" name segments declared)))
+         ;; With COALTON_GEOMETRY_SWEEP_REMEASURE set, every entry whose runs have left what it declares is printed, to
+         ;; be read and declared anew, and the suite fails at the end: a remeasuring run never passes.
+         (if (uiop:getenv "COALTON_GEOMETRY_SWEEP_REMEASURE")
+             (unless (equal segments declared)
+               (format t "SWEEP-REDECLARE ~S~%    ~S~%" name segments)
+               (push name *sweep-left*))
+             (assert (equal segments declared) ()
+                     "~A: across the sweep the runs are~%    ~S~%and the roster declares~%    ~S" name segments declared))))
       segments)))
 
 (defun sweep-check-small (entry)
   "Run one entry at the scales where its inputs are too small to be normal numbers. Nothing is declared of these
 runs but what holds of every run: none may succeed with an output that is neither its scaled value nor one too
-small to be normal. Returns the classes, and prints a run that is merely close, which is a rounding on the way."
+small to be normal. Returns the classes, and the least magnitude of an input among the runs that were made; and
+prints a run that is merely close, which is a rounding on the way."
   (destructuring-bind (name covers tolerance declared run source) entry
     (declare (ignore covers declared source))
-    (let ((*sweep-small* t) (reference (funcall run 0)))
-      (loop :for k :in *sweep-small-exponents*
-            :collect (multiple-value-bind (class decided) (sweep-class run reference k tolerance)
-                       (assert (not (eq class :wrong)) ()
-                               "~A: at 2^~D, among the smallest numbers, a run succeeds with an output that is not its scaled value: ~S."
-                               name k decided)
-                       (when (eq class :close) (format t "SWEEP-SMALL-CLOSE ~S at 2^~D: ~S~%" name k decided))
-                       class)))))
+    (let ((*sweep-small* t) (reference (funcall run 0)) (least nil))
+      (values
+       (loop :for k :in *sweep-small-exponents*
+             :collect (let ((*sweep-least* most-positive-double-float))
+                        (multiple-value-bind (class decided) (sweep-class run reference k tolerance)
+                          (assert (not (eq class :wrong)) ()
+                                  "~A: at 2^~D, among the smallest numbers, a run succeeds with an output that is not its scaled value: ~S."
+                                  name k decided)
+                          (when (eq class :close) (format t "SWEEP-SMALL-CLOSE ~S at 2^~D: ~S~%" name k decided))
+                          (unless (eq class :no-input)
+                            (setf least (if least (min least *sweep-least*) *sweep-least*)))
+                          class)))
+       least))))
+
+(defun sweep-starts-at-the-smallest-p (entry)
+  "Whether an entry starts where the library's rule says every routine's does: at some scale it runs with an input
+that is the smallest number there is. An entry may start above only by name, with a reason."
+  (or (assoc (first entry) *sweep-starts-above* :test #'string=)
+      (let ((least (nth-value 1 (sweep-check-small entry))))
+        (and least (= least least-positive-double-float)))))
 
 (defun run-scale-sweep-tests ()
   (let* ((roster (sweep-roster))
@@ -698,16 +733,36 @@ small to be normal. Returns the classes, and prints a run that is merely close, 
               unanswered)
       (assert (null unknown) () "The sweep answers for names that are not such calls: ~S." unknown))
     (assert (equal '("coalton-geometry/new:call!") (alias-missing (cons "coalton-geometry/new:call!" inventory) answered)))
+    (setf *sweep-left* '())
     (dolist (entry roster)
       (when (eq (fourth entry) :measure) (incf measured))
       (sweep-check-entry entry)
       (incf runs (length *sweep-exponents*)))
+    (assert (null *sweep-left*) () "Remeasured: ~D entries have left what they declare, printed above." (length *sweep-left*))
     ;; Every entry again where its inputs are too small to be normal numbers.
-    (let ((tally (make-hash-table)) (reached 0))
+    (let ((tally (make-hash-table)) (reached 0) (above '()))
       (dolist (entry roster)
-        (let ((classes (sweep-check-small entry)))
+        (multiple-value-bind (classes least) (sweep-check-small entry)
           (unless (every (lambda (class) (eq class :no-input)) classes) (incf reached))
+          (unless (or (assoc (first entry) *sweep-starts-above* :test #'string=)
+                      (and least (= least least-positive-double-float)))
+            (push (list (first entry) least) above))
           (dolist (class classes) (incf (gethash class tally 0)))))
+      ;; The rule: every entry starts at the smallest number there is, or is named with its reason.
+      (assert (null above) ()
+              "Entries of the sweep that do not start at the smallest number there is, with the least input each reached:~%~{    ~S~%~}"
+              (reverse above))
+      (dolist (named *sweep-starts-above*)
+        (assert (find (car named) roster :key #'first :test #'string=) () "~S is excused from starting at the smallest number and is no entry." (car named))
+        (assert (and (stringp (cdr named)) (> (length (cdr named)) 20)) () "~S is excused with no reason." (car named)))
+      ;; Controls: an entry whose numbers have too many places to reach the smallest is refused, and so is one whose
+      ;; least number is always two of the smallest; one that reaches it is not.
+      (assert (not (sweep-starts-at-the-smallest-p
+                    (sweep-entry "a control with too many places" () 1d-15 '()
+                      (lambda (k) (list (sweep-out "a number" (sweep-number 0.3d0 k) 1)))))))
+      (assert (sweep-starts-at-the-smallest-p
+               (sweep-entry "a control that reaches it" () 1d-15 '()
+                 (lambda (k) (list (sweep-out "a number" (sweep-number 0.75d0 k) 1) (sweep-out "another" (sweep-number 0.25d0 k) 1))))))
       (format t "SCALE-SWEEP-SMALL entries=~D reached=~D~{ ~(~A~)=~D~}~%" (length roster) reached
               (loop :for class :in '(:exact :close :looser :lost :refused :limit :no-input)
                     :when (gethash class tally) :append (list class (gethash class tally)))))

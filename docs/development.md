@@ -107,6 +107,10 @@ written down.
 - **A fixture among the smallest numbers there are, and the sweep at those scales, belong
   to every routine.** A number too small to be normal is still an exact input. The reviews
   that found the three above used them, and the first tests did not.
+- **At the smallest number itself, not a few above it.** A batch written after that rule
+  had fixtures from four of the smallest numbers up, and the defect was at one: half of it
+  rounds to nothing. It is [a rule of the library](../CONTEXT.md#where-every-routine-is-tried)
+  now, and the sweep refuses an entry that starts above.
 - **A number put together from a fraction and an exponent is used where it is made.** Held
   in a name and used twice, or passed on to another of these helpers, it was measured to be
   allocated on the pinned compiler; so was a helper that put two together. Where a value is

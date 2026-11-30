@@ -63,11 +63,29 @@ power each output moves, and each run is put in a class:
 ranges it holds over, and the roster fails when a run leaves its declared class in either
 direction.
 
-**Every entry is run again at six scales from 2^-1074 to 2^-1030**, where a problem of
-ordinary numbers is one of numbers too small to be normal. Such a number is an exact input
-wherever the scaling has not rounded it, and an entry whose inputs have few enough places
-is run; nothing is declared of these runs but that none is `:wrong`. A product formed
-before its factors are brought into range shows here, and nowhere in the sweep above.
+**Every entry is run again at every power of two from 2^-1130 to 2^-1024**, where a
+problem of ordinary numbers is one of numbers too small to be normal. Such a number is an
+exact input wherever the scaling has not rounded it; nothing is declared of these runs but
+that none is `:wrong`. A product formed before its factors are brought into range shows
+here, and nowhere in the sweep above.
+
+**And every entry starts at the smallest number there is.** [It is a rule of the
+library](../CONTEXT.md#where-every-routine-is-tried): at the lowest scale an entry runs
+at, the least of its inputs is `2^-1074` itself, one unit and not a few. An entry's
+numbers are chosen so: whole multiples of the least of them, with few places. An entry
+that cannot be is named in `*sweep-starts-above*` with its reason, and an entry neither
+there nor reaching the smallest number fails the roster; two planted entries, one with too
+many places to get there and one that does, hold the refusal to its word. Two entries are
+named:
+
+| Entry | Why it starts above |
+| --- | --- |
+| Derivatives of a foot, the curve and the points scaled | Its feet are the feet of its own points on its own curve, which fixes every number of it. Its least input is two of the smallest number |
+| Derivatives of a foot, the knots scaled | Its feet are parameters inside the one span of its own knots, and need two places below the knots' own. Its least input is four of the smallest number |
+
+With `COALTON_GEOMETRY_SWEEP_REMEASURE` set, every entry whose runs have left what it
+declares is printed, to be declared anew, and the suite fails at the end: a run that
+remeasures never passes.
 
 A predicate is the hard case and the reason to have this from the start: an orientation
 test computed as a difference of products gives a sign that the sweep will show changing
