@@ -34,8 +34,15 @@ whether two lines meet, which belong with the exact predicates of the roadmap.
 
 ## Conventions
 
-- **Everything is of space.** A point is three doubles. A caller working in a plane gives
-  a third number of zero, and every answer's third number is then zero exactly.
+- **Everything is of space, and a caller in a plane loses nothing by it.** A point is
+  three doubles. Where every third number given is zero, a point's, a direction's and a
+  normal's, **every third number written is zero exactly**: of a foot, of a nearest point,
+  of a unit vector and of a gradient. And every other number is what the formula of the
+  plane gives, within the same bound: a term that is a product with zero is zero and
+  changes no sum. A line of the plane is then a line here, and also a plane here whose
+  normal lies in the plane; the signed angle of the plane is `angle-about!` with the axis
+  `(0, 0, 1)`. This is promised of every call of the module. Should a call be unable to
+  keep it, its section will name the call and say why; none is expected to.
 - **A direction is three doubles of any length but nothing.** It is not asked to be of
   length one, and no answer depends on its length. A direction of three zeros is no
   direction, and is reported.
@@ -182,6 +189,9 @@ second, which `distance!` gives from the two points written.
   a direction of every length; zeros of either sign.
 - **The same thing given another way** has the same answers: another point of a line,
   a direction of another length or the other sense.
+- **A family in the plane.** Every call with every third number zero: each third number
+  written is zero exactly, and the rest are held to the plane's own formulas in exact
+  arithmetic, to the bounds above.
 - **The two rosters, planted defects, allocation, an independent review**, as for every
   batch. Each distance moves with the scale to the first power, and each unit vector and
   `k` not at all.
@@ -257,6 +267,8 @@ and in `b` it is `(n̂ × b⊥) / |b⊥|²`; a later batch may write them, with 
   mixed; angles of nothing, a quarter turn, a half turn, and a hair from each; directions
   along the axis and on both sides of `2^-26` of it; an angle followed through ten turns
   each way; an angle held at the top of the format.
+- **A family in the plane**, as in batch 14: third numbers of zero in, zero out, and the
+  signed angle about `(0, 0, 1)` held to the arctangent of the plane's cross and dot.
 - **The two rosters, planted defects, allocation, an independent review.** No angle moves
   with the scale of any direction.
 
@@ -270,9 +282,9 @@ is built.
 
 ## Open, for the reviewer to weigh
 
-1. **Space only.** A caller in the plane pays for a third number that is zero. A second
-   set of calls for the plane would be the same formulas with fewer terms, and two things
-   to keep in agreement.
+1. **Space only. Decided, 2026-11-30:** one set of calls, and the promise to a caller in
+   the plane that [the conventions](#conventions) now make. A second set for the plane
+   would be the same formulas with fewer terms, and two things to keep in agreement.
 2. **Lines by a point and a direction, planes by a point and a normal.** A plane by four
    numbers, a normal and an offset, is shorter and loses the places of a plane far from
    the origin; it is not offered.
