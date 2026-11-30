@@ -37,13 +37,22 @@ need, adjusted so that nothing is built before what it stands on.
 | 8, built | `conic/ellipse` | The radius of curvature and the unit tangent at an angle, with their derivatives in the radii, the angle and the pair. [Its section](conic-ellipse.md#the-shape-at-an-angle) | nothing |
 | 9, built | `conic/parabola` | A point's distance from the focus less its distance from the directrix, with its derivatives in the point, the focus and the vertex; and the radius of curvature and the unit tangent at a point of the parabola, with theirs. [Contract](conic-parabola.md) | nothing |
 | 10, built | `spline/curve` | The direction in which a plane curve leaves a clamped end and its signed curvature there, with their derivatives in the three control points at the end. [Its section](spline-curve.md#the-shape-at-a-clamped-end) | 2 |
-| later | `rotation` | Exponential and logarithm between rotation vectors and unit quaternions, composition, left and right Jacobians, an angle followed across whole turns | nothing |
+| 11 | `rotation` | The exponential and the logarithm between rotation vectors and unit quaternions, composition, and a rotation applied to a vector. [Contract](rotation.md#batch-11-the-exponential-the-logarithm-composition-and-action) | nothing |
+| 12 | `rotation` | The right and left Jacobians of the exponential and their inverses. [Scope](rotation.md#batch-12-the-jacobians) | 11 |
+| 13 | `rotation` | The angle of a rotation about an axis, followed across whole turns. [Scope](rotation.md#batch-13-an-angle-followed-about-an-axis) | 11 |
 | later | `measure` | Distances and angles between points, lines, planes and axes, with derivatives named where they do not exist | nothing |
 | later | `surface` | Nearest points on a plane, a cylinder, a cone, a sphere and a curve of space | 3 |
 
 **The order from batch 4 on is the first consumer's**, given on 2026-11-29 as the seven
 things it needs next, in the order it needs them; it reviews each before the next is built
 on it. The rotations and the measures of the earlier plan follow them.
+
+**From batch 11 on the modules are general-purpose**, written to the mathematics and not
+to one consumer's needs. A scope and a contract come before any code. Each batch is then
+reviewed by a reader who is given the commit, the contract and the reference texts, and
+none of this library's tests, reasoning or expected values; who writes tests of their own
+against exact or high-precision references; and whose report is kept word for word as the
+batch's review record, each finding answered with a fix or a reason.
 
 Batches 4 to 7 stand on nothing before them and can be taken in whatever order the
 consumer reaches them. Batch 1 is first because it is the smallest thing two later batches
