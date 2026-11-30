@@ -9,4 +9,5 @@
           "coalton-geometry/spline/basis"
           "coalton-geometry/spline/curve"
           "coalton-geometry/spline/nearest")
- :internal ("coalton-geometry/internal/scaled"))
+ :internal ("coalton-geometry/internal/scaled"
+            "coalton-geometry/internal/turns"))

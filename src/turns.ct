@@ -1,0 +1,52 @@
+(cl:defpackage #:coalton-geometry/internal/turns
+  (:use #:coalton #:coalton-prelude))
+(cl:in-package #:coalton-geometry/internal/turns)
+(cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
+
+;;; An angle followed across whole turns: of an angle and every whole number of turns added to it, the one nearest
+;;; an angle held before. One thing, for every call that follows an angle; docs/rotation.md, on twist!, has what is
+;;; promised of it and why the turns are counted as they are.
+
+(coalton-toplevel
+  (declare whole-turn F64)
+  (define whole-turn "The double nearest a whole turn." #.(cl:* 2 cl:pi))
+  (declare half-a-turn F64)
+  (define half-a-turn "The double nearest a half turn." #.cl:pi)
+  (declare whole-turn-rest F64)
+  (define whole-turn-rest "A whole turn less the double nearest it, as a double: twice what is left of pi after its nearest double." 2.4492935982947064d-16)
+  (declare whole-turn-high F64)
+  (define whole-turn-high "The leading 26 places of the double nearest a whole turn, for a product with no rounding." #.(cl:let* ((b (cl:* 2 cl:pi)) (c (cl:* 134217729d0 b))) (cl:- c (cl:- c b))))
+  (declare whole-turn-low F64)
+  (define whole-turn-low "The places of the double nearest a whole turn after its leading 26." #.(cl:let* ((b (cl:* 2 cl:pi)) (c (cl:* 134217729d0 b))) (cl:- b (cl:- c (cl:- c b)))))
+
+  (inline)
+  (declare nearest-whole (F64 -> F64))
+  (define (nearest-whole x)
+    "The whole number nearest x, a half going to the even one. A number of 2^52 or more is whole already."
+    (let big = #.(cl:scale-float 1d0 52))
+    (cond ((>= (abs x) big) x)
+          ((>= x 0.0d0) (- (+ x big) big))
+          (True (+ (- x big) big))))
+
+  (inline)
+  (declare left-of-turns (F64 * F64 * F64 -> F64))
+  (define (left-of-turns held angle turns)
+    "The angle held, less a count of whole turns below 2^52, less an angle: with the product of the count and the double nearest a whole turn formed in two doubles with no rounding, and what a whole turn is beyond that double taken too. What is left is good to a few parts in 2^52 of a turn however many the turns are, where a quotient rounded is good only to a rounding of the angle held."
+    (let high = (* turns whole-turn))
+    (let wide = (* turns 134217729.0d0))
+    (let first = (- wide (- wide turns)))
+    (let second = (- turns first))
+    (let low = (+ (+ (+ (- (* first whole-turn-high) high) (* first whole-turn-low)) (* second whole-turn-high))
+                  (* second whole-turn-low)))
+    (- (- (- (- held high) low) (* turns whole-turn-rest)) angle))
+
+  (inline)
+  (declare followed (F64 * F64 -> F64))
+  (define (followed held angle)
+    "Of an angle and every whole number of turns added to it, the one nearest the angle held; both are to be finite. The count of turns is a quotient rounded, and beside a tie it may be one off: what is left to the angle held, formed with no such rounding, says so. Past 2^52 turns doubles are more than a turn apart and there is nothing to mend. The sum is a number whatever the angle held: the turns are that angle less one below a turn, over a turn and times it again, which is within a part in 2^52 of it and rounds to no more than the largest number there is."
+    (let count = (nearest-whole (/ (- held angle) whole-turn)))
+    (let left = (if (< (abs count) #.(cl:scale-float 1d0 52)) (left-of-turns held angle count) 0.0d0))
+    (let turns = (cond ((> left half-a-turn) (+ count 1.0d0))
+                       ((< left (negate half-a-turn)) (- count 1.0d0))
+                       (True count)))
+    (+ angle (* whole-turn turns))))

@@ -13,7 +13,7 @@
   ;; A module is added here as a :ct-file once it has a contract and a consumer, and the two
   ;; rosters then read it from the sources.
   :components ((:module "src" :serial t
-                :components ((:ct-file "scaled")
+                :components ((:ct-file "scaled") (:ct-file "turns")
                              (:module "spline" :serial t
                               :components ((:ct-file "basis") (:ct-file "curve") (:ct-file "nearest")))
                              (:module "conic" :serial t
