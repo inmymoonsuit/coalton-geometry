@@ -2,6 +2,14 @@
 
 Changes a caller can meet.
 
+## 0.10.0 — 2026-11-29
+
+New call `end-shape!` in `coalton-geometry/spline/curve`: for a plane curve clamped at an
+end, the direction in which it leaves that end and its signed curvature there, with their
+derivatives in the three control points at the end. New type `EndStatus`.
+[The contract](docs/spline-curve.md#the-shape-at-a-clamped-end) and
+[batch 10's record](docs/batch10.md) have the rest. Nothing that was there changed.
+
 ## 0.9.0 — 2026-11-29
 
 New package `coalton-geometry/conic/parabola`, a parabola by its focus and its vertex:

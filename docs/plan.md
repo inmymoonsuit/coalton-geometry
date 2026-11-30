@@ -1,8 +1,8 @@
 # Batch plan
 
 State: reviewed and accepted by the library's first consumer on 2026-11-22. **Batches 1
-to 9 are built** (records: [batch 1](batch1.md), [batch 2](batch2.md),
-[batch 3](batch3.md), [batch 4](batch4.md), [batch 5](batch5.md), [batch 6](batch6.md), [batch 7](batch7.md), [batch 8](batch8.md), [batch 9](batch9.md), and [an outside audit of the three](batch3a.md)); nothing else is. [The roadmap](../ROADMAP.md) has the
+to 10 are built** (records: [batch 1](batch1.md), [batch 2](batch2.md),
+[batch 3](batch3.md), [batch 4](batch4.md), [batch 5](batch5.md), [batch 6](batch6.md), [batch 7](batch7.md), [batch 8](batch8.md), [batch 9](batch9.md), [batch 10](batch10.md), and [an outside audit of the three](batch3a.md)); nothing else is. [The roadmap](../ROADMAP.md) has the
 consumer's ranking this plan follows; [the design notes](design.md) have the decisions
 every batch rests on.
 
@@ -36,7 +36,7 @@ need, adjusted so that nothing is built before what it stands on.
 | 7, built | `conic/ellipse` | The derivatives of a foot's angle in the point, the centre, the radii, and the cosine and sine of the rotation, each with a bound. [Its section](conic-ellipse.md#the-derivatives-of-a-foots-angle) | 5 |
 | 8, built | `conic/ellipse` | The radius of curvature and the unit tangent at an angle, with their derivatives in the radii, the angle and the pair. [Its section](conic-ellipse.md#the-shape-at-an-angle) | nothing |
 | 9, built | `conic/parabola` | A point's distance from the focus less its distance from the directrix, with its derivatives in the point, the focus and the vertex; and the radius of curvature and the unit tangent at a point of the parabola, with theirs. [Contract](conic-parabola.md) | nothing |
-| 10 | `spline/curve` | The direction of leaving and the radius of curvature of a spline at an end, with their derivatives in the control points | 2 |
+| 10, built | `spline/curve` | The direction in which a plane curve leaves a clamped end and its signed curvature there, with their derivatives in the three control points at the end. [Its section](spline-curve.md#the-shape-at-a-clamped-end) | 2 |
 | later | `rotation` | Exponential and logarithm between rotation vectors and unit quaternions, composition, left and right Jacobians, an angle followed across whole turns | nothing |
 | later | `measure` | Distances and angles between points, lines, planes and axes, with derivatives named where they do not exist | nothing |
 | later | `surface` | Nearest points on a plane, a cylinder, a cone, a sphere and a curve of space | 3 |

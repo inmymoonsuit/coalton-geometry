@@ -17,7 +17,9 @@ built in batch 5 ([its record](docs/batch5.md)), and a foot followed from where 
 batch 6 ([its record](docs/batch6.md)), and the derivatives of a foot's angle, in batch 7
 ([its record](docs/batch7.md)), and its radius of curvature and unit tangent at an angle, in
 batch 8 ([its record](docs/batch8.md)), and [a parabola by its focus and its vertex](docs/conic-parabola.md),
-in batch 9 ([its record](docs/batch9.md)). Next are the ends of a spline.
+in batch 9 ([its record](docs/batch9.md)), and the shape of a spline at a clamped end, in batch 10
+([its record](docs/batch10.md)). That is the last of the seven things the first consumer asked for. Next are the general
+modules of the plan: rotations, measures, surfaces.
 
 ## Before a first module
 

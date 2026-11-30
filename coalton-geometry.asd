@@ -1,6 +1,6 @@
 (asdf:defsystem "coalton-geometry"
   :description "A general-purpose geometry library in Coalton: B-spline basis functions and curves with their derivatives, and the nearest parameter of a curve to a point with its derivatives, the feet of a point on an ellipse and its shape at an angle, and a parabola by its focus and vertex. See ROADMAP.md for what follows."
-  :version "0.9.0"
+  :version "0.10.0"
   :license "MIT"
   :defsystem-depends-on ("coalton-asdf")
   :depends-on ("coalton")
@@ -39,6 +39,7 @@
                              (:file "spline-foot-derivatives")
                              (:ct-file "conic-ellipse-callers") (:file "conic-ellipse") (:file "conic-ellipse-held") (:file "conic-ellipse-derivatives") (:file "conic-ellipse-shape")
                              (:ct-file "conic-parabola-callers") (:file "conic-parabola")
+                             (:file "spline-curve-end")
                              (:file "aliasing") (:file "scale-sweep") (:file "packages")
                              (:file "suite"))))
   :perform (asdf:test-op (operation system)

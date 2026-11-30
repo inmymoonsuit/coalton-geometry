@@ -196,11 +196,94 @@ caller that wants more keeps its control points near its origin.
 The basis module's cost, and `2 (order + 1) × dimension × (p + 1)` multiplications and
 additions. A batch looks at its parameters as the basis module's batch does.
 
+## The shape at a clamped end
+
+*Added in batch 10, 2026-11-29, for the plane.* [Batch 10's record](batch10.md) has what
+was measured.
+
+`end-shape!(basis, controls, ends, out, reports) -> EndStatus`
+
+A curve whose knots are **clamped** at an end, the end knot repeated `p + 1` times, begins
+at its end control point and leaves it along the leg to the next. This call gives, for
+each end asked for, `end-first` (0) or `end-last` (1): the **direction** in which the
+curve leaves that end, and its **signed curvature** there, both of the curve *traversed
+from that end*, so that the last end is treated as the first end of the same curve turned
+about. The control points are two numbers each: the plane only.
+
+Write `P0` for the end's control point, `P1` for the next and `P2` for the third, counted
+from the end; `L1 = P1 - P0` and `L2 = P2 - P1`; `d1` for the length of the first knot span
+from the end that is not empty, and `d2` for the length of the first two together. Then
+
+    ŵ  =  L1 / |L1|
+    κ  =  w (L1 × L2) / |L1|³        w  =  ((p - 1) / p) (d1 / d2)
+
+with `×` the cross product of the plane, a number. `κ` is above zero where the curve turns
+to the left of `ŵ`. A curve of degree one has `κ = 0` and needs no third control point.
+
+`out` is seventeen doubles an end:
+
+| Places | |
+| --- | --- |
+| 0, 1 | `ŵ` |
+| 2 | `κ` |
+| 3 to 6 | The derivative of `ŵ` in `P0`'s first coordinate, two numbers, then in its second |
+| 7 to 10 | The same in `P1`. In `P2` it is nothing, and is not written |
+| 11, 12 | The derivative of `κ` in `P0`'s two coordinates |
+| 13, 14 | In `P1`'s |
+| 15, 16 | In `P2`'s |
+
+    ∂ŵ/∂P1  =  n̂ n̂ᵀ / |L1|,   n̂ = (-ŵ_y, ŵ_x)            ∂ŵ/∂P0  =  -∂ŵ/∂P1
+    ∂κ/∂P0  =  w ( (-L2_y, L2_x) / |L1|³  +  3 (L1 × L2) L1 / |L1|⁵ )
+    ∂κ/∂P2  =  w (-L1_y, L1_x) / |L1|³
+    ∂κ/∂P1  =  -∂κ/∂P0 - ∂κ/∂P2
+
+`reports` is one number an end:
+
+| | | |
+| --- | --- | --- |
+| 0 | `end-given` | The seventeen numbers are written |
+| 1 | `end-no-direction` | `P0` and `P1` are one point, bit for bit: the curve leaves the end with no speed. It may still have a direction there; this call does not look for it. Nothing but the report is written |
+| 2 | `end-not-held` | A difference of control points, the curvature or a derivative is too large to hold. Nothing but the report is written |
+
+**What is promised.** Each number given is within its bound, and `2^-1060` besides:
+
+| | Within |
+| --- | --- |
+| Each number of `ŵ` | `2^-48` |
+| Each number of its derivatives | `2^-48 / |L1|` |
+| `κ` | `2^-47 w |L2| / |L1|²` |
+| The derivative of `κ` in `P2` | `2^-47 w / |L1|²` |
+| The derivatives of `κ` in `P0` and `P1` | `2^-46 w (|L2| / |L1| + 1) / |L1|²` |
+
+The bound on `κ` is of the size of the two legs and not of `κ`: where the three control
+points are nearly in a line, `L1 × L2` is a difference of two products that nearly cancel.
+A length is its larger number times the root of one plus a square at most one, so nothing
+is squared that could overflow, and `|L1|` is divided by one power at a time.
+
+**Why the formula.** With clamped knots the curve's first derivative at the end is
+`p L1 / d1` and its second is `(p (p - 1) / d1) (L2 / d2 - L1 / d1)`; the cross product of
+the two loses the part along `L1`, and over the cube of the speed what is left is the `κ`
+above. The tests hold it to the first and second derivatives `evaluate!` gives at the end.
+
+| Status | When |
+| --- | --- |
+| `EndSuccess` | Every end asked for has its numbers or its report |
+| `EndBadSize` | The control points are not two numbers for each basis function, or `out` or `reports` is not of the length the ends need |
+| `EndBadEnd` | An end is neither 0 nor 1 |
+| `EndNotClamped` | At an end asked for, the knots are not clamped |
+| `EndNonFinite` | A coordinate of one of the control points an end asked for uses is not finite. The others are not looked at |
+
+Every status but the first writes nothing. `out` that is the control points or the basis's
+own knots, or `reports` that is `ends`, is `OutputAliased`, as for the calls above. Nothing
+is allocated.
+
 ## What it does not do
 
 - Rational curves.
 - Derivatives with respect to control points as a call of their own: they are `rows`.
 - Derivatives with respect to a knot.
+- The shape at an end that is not clamped, or anywhere inside the curve as a call of its own: `evaluate!` gives the
+  derivatives there.
 - Anything that changes a curve: inserting a knot, raising a degree, splitting.
 - The nearest parameter to a point: [batch 3](plan.md#the-batches).
 

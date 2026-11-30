@@ -176,6 +176,17 @@ expected of each pair that can be one array. An entry of (key :exempt reason) ha
          (let ((handle (basis:make-basis 1 (doubles 0d0 0d0 1d0 1d0) 1)))
            (lambda (a) (cc:batch-code handle (first a) 2 (second a) 1 (third a) (fourth a) (fifth a))))
          '(((0 1) :same) ((3 4) :refused)))
+   ;; Both ends of a cubic of seventeen control points: thirty-four numbers of the ends, and thirty-four of the
+   ;; control points; two ends asked for, and two reports.
+   (list "coalton-geometry/spline/curve:end-shape!"
+         (lambda () (list (let ((controls (make-array 34 :element-type 'double-float)))
+                            (dotimes (k 34 controls) (setf (aref controls k) (* k (if (oddp k) 0.5d0 1.25d0)))))
+                          (indices 0 1) (make-array 34 :element-type 'double-float :initial-element 0d0) (indices 9 9)))
+         (let ((handle (basis:make-basis 3 (doubles 0d0 0d0 0d0 0d0 1d0 2d0 3d0 4d0 5d0 6d0 7d0 8d0 9d0 10d0 11d0 12d0 13d0 14d0
+                                                    14d0 14d0 14d0)
+                                         2)))
+           (lambda (a) (cc:end-code handle (first a) (second a) (third a) (fourth a))))
+         '(((0 2) :refused) ((1 3) :refused)))
    ;; A cubic of the plane with four control points and two points to search for: the control
    ;; points and the measures then have eight entries each, and the hints and the parameters two.
    ;; Each of those pairs has an output in it.

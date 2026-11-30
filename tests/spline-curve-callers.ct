@@ -2,7 +2,7 @@
   (:use #:coalton #:coalton-prelude)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:basis #:coalton-geometry/spline/basis)
                     (#:curve #:coalton-geometry/spline/curve))
-  (:export #:evaluate-code #:batch-code #:evaluate-loop #:batch-loop))
+  (:export #:evaluate-code #:batch-code #:evaluate-loop #:batch-loop #:end-code #:end-loop))
 (cl:in-package #:coalton-geometry/tests/spline-curve-callers)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -56,4 +56,28 @@
     "count calls of the curve's evaluate-batch!. The calls that do not succeed are counted into tally[0]."
     (for () :repeat count
       (unless (== (curve:evaluate-batch! handle controls dimension parameters order spans rows out) basis:BasisSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare end-status-code (curve:EndStatus -> UFix))
+  (define (end-status-code status)
+    (match status
+      ((curve:EndSuccess) 0)
+      ((curve:EndBadSize) 1)
+      ((curve:EndBadEnd) 2)
+      ((curve:EndNotClamped) 3)
+      ((curve:EndNonFinite) 4)))
+
+  (declare end-code (basis:Basis * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (end-code handle controls ends out reports)
+    "The status of end-shape! as a number, or 100 and the number of a typed error."
+    (catch (end-status-code (curve:end-shape! handle controls ends out reports))
+      ((the basis:BasisError problem) (+ 100 (error-code problem)))
+      (_ 199)))
+
+  (declare end-loop (basis:Basis * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray F64 * arr:LispArray UFix
+                     * arr:LispArray UFix * UFix -> Void))
+  (define (end-loop handle controls ends out reports tally count)
+    "count calls of end-shape!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (curve:end-shape! handle controls ends out reports) curve:EndSuccess)
         (arr:set! tally 0 (+ (arr:aref tally 0) 1))))))

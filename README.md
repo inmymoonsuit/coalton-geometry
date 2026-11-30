@@ -15,13 +15,13 @@ or required.
 
 **Status: five modules built**: three on splines, the last with the derivatives of its
 answer, the feet of a point on an ellipse and the ellipse's shape at an angle, and a
-parabola by its focus and its vertex. The ends of a spline come next: [the batch plan](docs/plan.md) has what follows and [the roadmap](ROADMAP.md)
+parabola by its focus and its vertex. Rotations, measures and surfaces come next: [the batch plan](docs/plan.md) has what follows and [the roadmap](ROADMAP.md)
 what each waits for.
 
 | Package | What it gives | Contract |
 | --- | --- | --- |
 | `coalton-geometry/spline/basis` | The basis functions of a knot vector that are not zero at a parameter, and their derivatives to any order, into caller-owned arrays | [docs/spline-basis.md](docs/spline-basis.md) |
-| `coalton-geometry/spline/curve` | A point of a curve in any dimension and its derivatives with respect to the parameter, with the basis rows that are its derivatives with respect to the control points | [docs/spline-curve.md](docs/spline-curve.md) |
+| `coalton-geometry/spline/curve` | A point of a curve in any dimension and its derivatives with respect to the parameter, with the basis rows that are its derivatives with respect to the control points; and, for a plane curve clamped at an end, the direction in which it leaves that end and its signed curvature there, with their derivatives | [docs/spline-curve.md](docs/spline-curve.md) |
 | `coalton-geometry/spline/nearest` | For a batch of points, the parameter of the curve nearest to each, shown to be the nearest of the whole curve, with a report of an end, a tie or an answer that could not be shown | [docs/spline-nearest.md](docs/spline-nearest.md) |
 | `coalton-geometry/conic/ellipse` | For a batch of points, every foot of each on an ellipse: its angle with a bound on its error, its position and its distance, the nearest and the farthest marked, and a report of a tie or of feet that cannot be counted; and one foot followed from where it was, from an angle or along a segment of states; the derivatives of a foot's angle; and the radius of curvature and the unit tangent at an angle, with their derivatives | [docs/conic-ellipse.md](docs/conic-ellipse.md) |
 | `coalton-geometry/conic/parabola` | For a parabola given by its focus and its vertex: a point's distance from the focus less its distance from the directrix, with its derivatives in the point, the focus and the vertex; and the radius of curvature and the unit tangent at a point of it, with their derivatives | [docs/conic-parabola.md](docs/conic-parabola.md) |
@@ -51,6 +51,7 @@ reference.
 | `src/` | The modules, one package a file |
 | `tests/spline-basis.lisp`, `tests/spline-basis-callers.ct` | The basis module against its contract: an exact reference, every refusal, batches, allocation |
 | `tests/spline-curve.lisp`, `tests/spline-curve-callers.ct` | The curve module against its contract, the same way |
+| `tests/spline-curve-end.lisp` | The shape at a clamped end, held to rational intervals and to the curve's own derivatives there |
 | `tests/spline-nearest.lisp`, `tests/spline-nearest-callers.ct`, `tests/spline-nearest-reference.lisp` | The search against its promises, with an exact reference that isolates the roots of a polynomial in rationals |
 | `tests/representation-subject.ct`, `tests/representation-callers.ct`, `tests/representation.lisp` | How a point can be stored, measured on the pinned compiler; [the design notes](docs/design.md) rest on it |
 | `tests/spline-foot-derivatives.lisp` | The derivatives of a foot against exact arithmetic and against the feet of nearby points |

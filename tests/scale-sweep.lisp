@@ -254,6 +254,22 @@ scale to POWER, and those at OTHER-PLACES."
 (defun sweep-roster ()
   "The entries."
   (append (list
+   ;; The control points scaled, the knots left: a direction does not move, a curvature moves by the scale to the
+   ;; power -1, as a direction's derivatives in a control point do, and a curvature's by the power -2.
+   (sweep-entry "the shape of a curve at its ends, the control points scaled"
+       (curve:end-shape!) 1d-13 '((-1020 -520 :refused) (-512 400 :exact) (510 1020 :lost))
+     (lambda (k)
+       (let* ((handle (basis:make-basis 3 (doubles 0d0 0d0 0d0 0d0 1d0 2.5d0 3d0 3d0 3d0 3d0) 2))
+              (out (make-array 34 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9))
+              (status (curve:end-shape! handle (sweep-array (doubles 0.5d0 0.25d0 1d0 2d0 3d0 1d0 4d0 4d0 6d0 0.75d0 7d0 3d0) k)
+                                        (indices 0 1) out reports)))
+         (unless (eq status (coalton:coalton curve:EndSuccess))
+           (error "end-shape! returned ~A" status))
+         (unless (every #'zerop reports)
+           (error "end-shape! gave none: reports ~S" reports))
+         (list (sweep-out "directions" (sweep-columns out 17 '(0 1)) 0)
+               (sweep-out "curvatures and the directions' derivatives" (sweep-columns out 17 '(2 3 4 5 6 7 8 9 10)) -1)
+               (sweep-out "the curvatures' derivatives" (sweep-columns out 17 '(11 12 13 14 15 16)) -2)))))
    ;; Every coordinate scaled. The residual is a length and its derivatives have no dimension; so have the
    ;; derivatives of the radius of curvature, which is a length; a unit tangent turns with a length by the scale to
    ;; the power -1.

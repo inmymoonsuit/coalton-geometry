@@ -1,9 +1,13 @@
 (cl:defpackage #:coalton-geometry/spline/curve
   (:use #:coalton #:coalton-prelude)
-  (:import-from #:coalton-geometry/internal/scaled #:finite? #:split-binary #:scale-binary #:add-binary)
-  (:local-nicknames (#:arr #:coalton/lisparray) (#:cell #:coalton/cell)
+  (:import-from #:coalton-geometry/internal/scaled #:finite? #:split-binary #:scale-binary #:add-binary #:length-of)
+  (:local-nicknames (#:arr #:coalton/lisparray) (#:cell #:coalton/cell) (#:math #:coalton/math)
                     (#:basis #:coalton-geometry/spline/basis))
-  (:export #:evaluate! #:evaluate-batch!))
+  (:export #:evaluate! #:evaluate-batch!
+           #:EndStatus #:EndSuccess #:EndBadSize #:EndBadEnd #:EndNotClamped #:EndNonFinite
+           #:end-first #:end-last
+           #:end-given #:end-no-direction #:end-not-held
+           #:end-shape!))
 (cl:in-package #:coalton-geometry/spline/curve)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -140,4 +144,160 @@
     (for ((i 0 (+ i 1))) :while (< i count)
       (write-sums! rows (* i row-block) controls (- (arr:aref spans i) p) dimension width computed order out
                    (* i out-block)))
-    basis:BasisSuccess))
+    basis:BasisSuccess)
+
+  ;; ---- The shape of a plane curve at a clamped end --------------------------------------------
+
+  (derive Eq)
+  (repr :enum)
+  (define-type EndStatus
+    "Outcome of end-shape!, which is about its inputs. Every status but EndSuccess writes nothing."
+    EndSuccess
+    "Every end asked for has its numbers or its report."
+    EndBadSize
+    "The control points are not two numbers each, or an output is not of the length the ends need."
+    EndBadEnd
+    "An end asked for is neither end-first nor end-last."
+    EndNotClamped
+    "At an end asked for, the knots are not clamped: the first or the last knot is not repeated degree + 1 times."
+    EndNonFinite
+    "A coordinate of one of the three control points at an end asked for is not finite.")
+
+  (declare end-first UFix)
+  (define end-first "The end at the least parameter." 0)
+  (declare end-last UFix)
+  (define end-last "The end at the greatest parameter." 1)
+
+  (declare end-given UFix)
+  (define end-given "The direction, the curvature and their derivatives are written." 0)
+  (declare end-no-direction UFix)
+  (define end-no-direction "The first two control points from the end are one point: the curve leaves the end with no speed, and this call gives no direction and no curvature. Nothing is written but the report." 1)
+  (declare end-not-held UFix)
+  (define end-not-held "A difference of control points, the curvature or a derivative is too large to hold. Nothing is written but the report." 2)
+
+  (declare clamped? (basis:Basis * UFix -> Boolean))
+  (define (clamped? handle end)
+    "Whether the knots are clamped at the end: the knots are in order, so the first degree + 1 are one number where the first and the last of them are."
+    (let knots = (basis:knots handle))
+    (let p = (basis:degree handle))
+    (let last = (- (arr:length knots) 1))
+    (if (== end end-first)
+        (== (arr:aref knots 0) (arr:aref knots p))
+        (== (arr:aref knots (- last p)) (arr:aref knots last))))
+
+  (declare end-control (basis:Basis * UFix * UFix -> UFix))
+  (define (end-control handle end k)
+    "The index of the control point numbered k from the end, 0 for the end itself."
+    (if (== end end-first)
+        k
+        (- (- (basis:control-count handle) 1) k)))
+
+  (declare end-controls-finite? (basis:Basis * arr:LispArray F64 * UFix -> Boolean))
+  (define (end-controls-finite? handle controls end)
+    "Whether the control points this end's numbers are made of are finite: two for a curve of degree one, three for any other."
+    (let used = (if (== (basis:degree handle) 1) 2 3))
+    (for ((k 0 (+ k 1))) :while (< k used)
+      (let at = (* 2 (end-control handle end k)))
+      (unless (and (finite? (arr:aref controls at)) (finite? (arr:aref controls (+ at 1))))
+        (return False)))
+    True)
+
+  (declare no-end! (UFix * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (no-end! i report out reports)
+    (for ((k 0 (+ k 1))) :while (< k 17)
+      (arr:set! out (+ (* 17 i) k) math:nan))
+    (arr:set! reports i report))
+
+  (declare one-end! (basis:Basis * arr:LispArray F64 * UFix * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (one-end! handle controls end i out reports)
+    "The numbers of one end. With P0 the end's control point, P1 the next and P2 the third, L1 = P1 - P0 and L2 = P2 - P1: the curve leaves the end along L1, and its curvature there is ((p - 1) / p) (d1 / d2) (L1 x L2) / |L1|^3, with d1 and d2 the lengths of the first one and the first two knot spans from the end."
+    (let knots = (basis:knots handle))
+    (let p = (basis:degree handle))
+    (let last = (- (arr:length knots) 1))
+    (let at0 = (* 2 (end-control handle end 0)))
+    (let at1 = (* 2 (end-control handle end 1)))
+    (let l1x = (- (arr:aref controls at1) (arr:aref controls at0)))
+    (let l1y = (- (arr:aref controls (+ at1 1)) (arr:aref controls (+ at0 1))))
+    (when (and (zero? l1x) (zero? l1y))
+      (return (no-end! i end-no-direction out reports)))
+    (let length = (length-of l1x l1y))
+    (let wx = (/ l1x length))
+    (let wy = (/ l1y length))
+    (let base = (* 17 i))
+    (arr:set! out base wx)
+    (arr:set! out (+ base 1) wy)
+    ;; A unit vector's derivative in a point it is drawn to: across itself, over the length. In the end's own
+    ;; control point, then in the next.
+    (let across-x = (/ (negate wy) length))
+    (let across-y = (/ wx length))
+    (arr:set! out (+ base 3) (* wy across-x))
+    (arr:set! out (+ base 4) (negate (* wx across-x)))
+    (arr:set! out (+ base 5) (* wy across-y))
+    (arr:set! out (+ base 6) (negate (* wx across-y)))
+    (arr:set! out (+ base 7) (negate (* wy across-x)))
+    (arr:set! out (+ base 8) (* wx across-x))
+    (arr:set! out (+ base 9) (negate (* wy across-y)))
+    (arr:set! out (+ base 10) (* wx across-y))
+    (cond
+      ((== p 1)
+       ;; A curve of degree one is its legs: no curvature, and no third control point need exist.
+       (for ((k 0 (+ k 1))) :while (< k 6)
+         (arr:set! out (+ (+ base 11) k) 0.0d0))
+       (arr:set! out (+ base 2) 0.0d0))
+      (True
+       (let at2 = (* 2 (end-control handle end 2)))
+       (let l2x = (- (arr:aref controls at2) (arr:aref controls at1)))
+       (let l2y = (- (arr:aref controls (+ at2 1)) (arr:aref controls (+ at1 1))))
+       (let d1 = (if (== end end-first)
+                     (- (arr:aref knots (+ p 1)) (arr:aref knots p))
+                     (- (arr:aref knots (- last p)) (arr:aref knots (- (- last p) 1)))))
+       (let d2 = (if (== end end-first)
+                     (- (arr:aref knots (+ p 2)) (arr:aref knots p))
+                     (- (arr:aref knots (- last p)) (arr:aref knots (- (- last p) 2)))))
+       (let weight = (* (/ (math:integral->num (- p 1)) (math:integral->num p)) (/ d1 d2)))
+       ;; The unit direction across the second leg: L1 x L2 over |L1|.
+       (let turn = (- (* wx l2y) (* wy l2x)))
+       ;; The weight over the length once. Each other factor is divided by the length itself before it meets this
+       ;; one, so that no product is smaller than the number it is on the way to.
+       (let scale = (/ weight length))
+       (arr:set! out (+ base 2) (* (/ turn length) scale))
+       ;; In the end's control point: weight ((-L2y, L2x) + 3 turn w) / |L1|^3. In the third: weight (-w_y, w_x) / |L1|^2.
+       ;; In the next: what is left, since the three sum to nothing.
+       (let end-x = (* (/ (/ (+ (negate l2y) (* (* 3.0d0 turn) wx)) length) length) scale))
+       (let end-y = (* (/ (/ (+ l2x (* (* 3.0d0 turn) wy)) length) length) scale))
+       (let third-x = (* (/ (negate wy) length) scale))
+       (let third-y = (* (/ wx length) scale))
+       (arr:set! out (+ base 11) end-x)
+       (arr:set! out (+ base 12) end-y)
+       (arr:set! out (+ base 13) (negate (+ end-x third-x)))
+       (arr:set! out (+ base 14) (negate (+ end-y third-y)))
+       (arr:set! out (+ base 15) third-x)
+       (arr:set! out (+ base 16) third-y)))
+    (for ((k 0 (+ k 1))) :while (< k 17)
+      (unless (finite? (arr:aref out (+ base k)))
+        (return (no-end! i end-not-held out reports))))
+    (arr:set! reports i end-given))
+
+  (declare end-shape! (basis:Basis * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray F64 * arr:LispArray UFix
+                       -> EndStatus))
+  (define (end-shape! handle controls ends out reports)
+    "For each end asked for of a plane curve whose knots are clamped there: into out, seventeen doubles an end, the unit direction in which the curve leaves the end, its signed curvature there as it is traversed from the end, the derivatives of the direction in the end's control point and the next, and the derivatives of the curvature in those two and the third; and into reports whether they are given. The control points are two numbers each. Any status but EndSuccess writes nothing. See docs/spline-curve.md."
+    (let knots = (basis:knots handle))
+    (when (or (unsafe-pointer-eq? out controls) (unsafe-pointer-eq? out knots) (unsafe-pointer-eq? reports ends))
+      (throw (basis:OutputAliased "An output of end-shape! is one of its inputs.")))
+    (let count = (arr:length ends))
+    (unless (and (== (arr:length controls) (* 2 (basis:control-count handle)))
+                 (== (arr:length out) (* 17 count))
+                 (== (arr:length reports) count))
+      (return EndBadSize))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (let end = (arr:aref ends i))
+      (unless (or (== end end-first) (== end end-last))
+        (return EndBadEnd))
+      (unless (clamped? handle end)
+        (return EndNotClamped))
+      (unless (end-controls-finite? handle controls end)
+        (return EndNonFinite)))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (one-end! handle controls (arr:aref ends i) i out reports))
+    EndSuccess))
