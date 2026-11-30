@@ -2,7 +2,8 @@
   (:use #:coalton #:coalton-prelude)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:rotation #:coalton-geometry/rotation))
   (:export #:exp-code #:log-code #:compose-code #:normalize-code #:rotate-code
-           #:exp-loop #:log-loop #:compose-loop #:normalize-loop #:rotate-loop))
+           #:exp-loop #:log-loop #:compose-loop #:normalize-loop #:rotate-loop
+           #:jacobian-code #:inverse-code #:matrix-code #:jacobian-loop #:inverse-loop #:matrix-loop))
 (cl:in-package #:coalton-geometry/tests/rotation-callers)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -14,7 +15,8 @@
     (match status
       ((rotation:RotationSuccess) 0)
       ((rotation:RotationBadSize) 1)
-      ((rotation:RotationNonFinite) 2)))
+      ((rotation:RotationNonFinite) 2)
+      ((rotation:RotationBadSide) 3)))
 
   (declare exp-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
   (define (exp-code vectors out reports)
@@ -84,4 +86,40 @@
     "count calls of rotate!. The calls that do not succeed are counted into tally[0]."
     (for () :repeat count
       (unless (== (rotation:rotate! quaternions vectors out reports) rotation:RotationSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare jacobian-code (arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (jacobian-code vectors side out reports)
+    "The status of jacobian! as a number."
+    (status-code (rotation:jacobian! vectors side out reports)))
+
+  (declare inverse-code (arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (inverse-code vectors side out reports)
+    "The status of jacobian-inverse! as a number."
+    (status-code (rotation:jacobian-inverse! vectors side out reports)))
+
+  (declare matrix-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (matrix-code quaternions out reports)
+    "The status of matrix! as a number."
+    (status-code (rotation:matrix! quaternions out reports)))
+
+  (declare jacobian-loop (arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (jacobian-loop vectors side out reports tally count)
+    "count calls of jacobian!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (rotation:jacobian! vectors side out reports) rotation:RotationSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare inverse-loop (arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (inverse-loop vectors side out reports tally count)
+    "count calls of jacobian-inverse!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (rotation:jacobian-inverse! vectors side out reports) rotation:RotationSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare matrix-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (matrix-loop quaternions out reports tally count)
+    "count calls of matrix!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (rotation:matrix! quaternions out reports) rotation:RotationSuccess)
         (arr:set! tally 0 (+ (arr:aref tally 0) 1))))))

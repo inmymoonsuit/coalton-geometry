@@ -9,14 +9,15 @@ applied alone and must be noticed by the checks.
 SOURCE = "src/rotation.ct"
 
 PASS_MARKS = ("ROTATION-KNOWN-PASS", "ROTATION-REFUSALS-PASS", "ROTATION-PASS", "ROTATION-BATCH-PASS",
+              "ROTATION-JACOBIANS-KNOWN-PASS", "ROTATION-JACOBIANS-PASS",
               "ALIASING-ROSTER-PASS", "SCALE-SWEEP-PASS", "CHECK-PASS safety=1")
 
-TESTS = ("run-rotation-tests", "run-aliasing-tests", "run-scale-sweep-tests")
+TESTS = ("run-rotation-tests", "run-rotation-jacobian-tests", "run-aliasing-tests", "run-scale-sweep-tests")
 
 PLANTS = [
     (SOURCE, 'the exponential of the whole angle, not of half',
-     '    (let half = (* 0.5d0 angle))',
-     '    (let half = (* 1.0d0 angle))'),
+     '    (let half = (* 0.5d0 angle))\n    ;; sin(angle / 2) / angle',
+     '    (let half = (* 1.0d0 angle))\n    ;; sin(angle / 2) / angle'),
     (SOURCE, 'the factor taken to be one half',
      '    (let factor = (/ (sin half) angle))',
      '    (let factor = (/ (* 0.5d0 angle) angle))'),

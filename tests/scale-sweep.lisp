@@ -262,6 +262,41 @@ scale to POWER, and those at OTHER-PLACES."
 (defun sweep-roster ()
   "The entries."
   (append (list
+   ;; An angle has no scale, so a Jacobian has no law of one. What holds of both at every scale is that the vector
+   ;; they are taken at is carried to itself, since the cross product of a vector with itself is nothing: the
+   ;; Jacobian within a rounding, and its inverse within one of its largest number, which grows with the angle.
+   (sweep-entry "a Jacobian and its inverse carry their own vector to itself"
+       (rotation:jacobian! rotation:jacobian-inverse!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let ((vectors (sweep-array (doubles 0.25d0 -0.5d0 0.75d0) k)) (reports (indices 9))
+             (matrix (make-array 9 :element-type 'double-float :initial-element 0d0)))
+         (flet ((off (inverse)
+                  (sweep-need (if inverse
+                                  (rotation:jacobian-inverse! vectors 0 matrix reports)
+                                  (rotation:jacobian! vectors 1 matrix reports))
+                              rotation:RotationSuccess)
+                  (unless (member (aref reports 0) '(0 4))
+                    (error "a Jacobian gave none: reports ~S" reports))
+                  ;; In rationals, so that nothing here overflows: the largest of |J v - v| over |v| (1 + |v|).
+                  (let* ((v (map 'list #'rational vectors)) (length (rational (sqrt (float (reduce #'+ (mapcar (lambda (x) (* x x)) '(1/4 1/2 3/4))) 1d0))))
+                         (size (* (expt 2 k) length)))
+                    (float (/ (loop :for row :below 3
+                                    :maximize (abs (- (loop :for column :below 3 :sum (* (rational (aref matrix (+ (* 3 row) column))) (nth column v)))
+                                                      (nth row v))))
+                              (* size (+ 1 size)))
+                           1d0))))
+           (list (sweep-out "the Jacobian's own vector" (off nil) 0 :kind :within :bound 1d-13)
+                 (sweep-out "the inverse's own vector" (off t) 0 :kind :within :bound 1d-13))))))
+   ;; The matrix of a quaternion is one and a part of the second degree in it: the numbers off its diagonal are that
+   ;; part alone.
+   (sweep-entry "the matrix of a quaternion, the quaternion scaled"
+       (rotation:matrix!) 1d-13 '((-1020 -600 :lost) (-520 510 :exact) (512 1020 :refused))
+     (lambda (k)
+       (let ((matrix (make-array 9 :element-type 'double-float :initial-element 0d0)) (reports (indices 9)))
+         (sweep-need (rotation:matrix! (sweep-array (doubles 0.5d0 -0.25d0 1d0 0.75d0) k) matrix reports) rotation:RotationSuccess)
+         (unless (every #'zerop reports)
+           (error "matrix! gave none: reports ~S" reports))
+         (list (sweep-out "off the diagonal" (sweep-columns matrix 9 '(1 2 3 5 6 7)) 2)))))
    ;; An angle has no scale: the exponential of twice a vector is another rotation. What holds of it at every
    ;; scale is that it is a quaternion of length one with a scalar part not below zero.
    (sweep-entry "the exponential of a vector of any size is of length one"

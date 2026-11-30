@@ -2,6 +2,16 @@
 
 Changes a caller can meet.
 
+## 0.12.0 — 2026-11-30
+
+New calls in `coalton-geometry/rotation`: `jacobian!`, the right or the left Jacobian of
+the exponential at a rotation vector; `jacobian-inverse!`, its inverse, the derivative of
+the logarithm, with the report `rotation-near-whole-turn` where there is none; and
+`matrix!`, the matrix of a quaternion, which is the matrix `rotate!` applies and the
+Jacobian of composition and of action. New status `RotationBadSide`.
+[The contract](docs/rotation.md#batch-12-the-jacobians) and
+[batch 12's record](docs/batch12.md) have the rest. Nothing that was there changed.
+
 ## 0.11.2 — 2026-11-30
 
 Rotations, after their review. [The review](docs/review11.md) is kept as written, and

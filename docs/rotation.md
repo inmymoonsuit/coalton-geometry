@@ -2,7 +2,7 @@
 
 **State: batch 11 is built, 2026-11-30**, and [its record](batch11.md) has what was
 measured. It has been reviewed: [the review](review11.md) is kept as its reviewer wrote it,
-and [the answers](batch11a.md) say what each finding changed, here and in the code; batches 12 and 13 are scope only. The module is general-purpose:
+and [the answers](batch11a.md) say what each finding changed, here and in the code. Batch 12 is built too, and [its record](batch12.md) has what was measured; batch 13 is scope only. The module is general-purpose:
 it is written to the mathematics, not to one consumer's needs, and it is reviewed batch by
 batch by a reader who is given the contract and the commit and writes tests of their own.
 
@@ -20,7 +20,7 @@ body turns past a half turn. This module is those, on unit quaternions.
 | Batch | What | State |
 | --- | --- | --- |
 | 11 | The exponential, from a rotation vector to a unit quaternion; the logarithm, back; the composition of two; a rotation applied to a vector | Built. [The contract below](#batch-11-the-exponential-the-logarithm-composition-and-action) |
-| 12 | The right and left Jacobians of the exponential, their inverses, which are the Jacobians of the logarithm, and the matrix of a rotation | [Its contract](#batch-12-the-jacobians); not built |
+| 12 | The right and left Jacobians of the exponential, their inverses, which are the Jacobians of the logarithm, and the matrix of a rotation | Built. [Its contract](#batch-12-the-jacobians) |
 | 13 | The angle of a rotation about a given axis, followed continuously across whole turns | Scope only: [what it will hold](#batch-13-an-angle-followed-about-an-axis) |
 
 **Not in scope:** rotation matrices as a stored form, Euler angles, rigid motions (a
@@ -220,7 +220,7 @@ through the exponential, so an arctangent worse than that would fail it.
 
 ## Batch 12: the Jacobians
 
-*Contract, 2026-11-30; not built.* Three calls, with the statuses, the reports and the
+*Built 2026-11-30;* [its record](batch12.md) *has what was measured, and it waits for its review.* Three calls, with the statuses, the reports and the
 rules of [batch 11](#batch-11-the-exponential-the-logarithm-composition-and-action).
 
 A rotation is moved a little in one of two ways: by a small rotation applied after it in
@@ -232,7 +232,7 @@ its own frame, `q Exp(δ)`, or before it in the fixed frame, `Exp(δ) q`. The fi
 `jacobian!(vectors, side, out, reports) -> RotationStatus`
 
 `side` is `side-right` (0) or `side-left` (1); anything else is the status
-`RotationBadSide`. For each rotation vector `v`, with `θ = |v|` and `[v]` the matrix of
+`RotationBadSide`, asked after the sizes and after every number is found finite. For each rotation vector `v`, with `θ = |v|` and `[v]` the matrix of
 `x ↦ v × x`, `out` is the three by three matrix
 
     J_r(v)  =  I  -  a [v]  +  b [v]²        J_l(v)  =  I  +  a [v]  +  b [v]²
@@ -245,8 +245,10 @@ for which, to the first order in a small `δ`,
 
 `J_l` is the transpose of `J_r`, and is `J_r(-v)`. At `v = 0` both are the identity.
 
-**How the two coefficients are computed.** `a` is `2 sin²(θ / 2) / θ²`, in which nothing is
-subtracted: it is good to a few last places at every angle. `b` has no such form. As
+**How it is computed.** The vector is divided by its length first, `n = v / θ`, and the
+matrix is `I ∓ A [n] + B [n]²` with `A = a θ` and `B = b θ²`, so that no product of the
+vector's own numbers is formed and none can overflow or underflow. `a` is
+`2 sin²(θ / 2) / θ²`, in which nothing is subtracted: it is good to a few last places at every angle. `b` has no such form. As
 written, its numerator is the difference of two numbers that agree to `θ² / 6` of
 themselves, so it loses `12 / θ²` roundings, and below `θ = 1` it is taken instead from
 its series,
@@ -257,7 +259,13 @@ summed to the term in `θ^16`, the first left out being below `2^-54` of the sum
 `θ = 1` the written form has lost under four places of fifty-three, and it loses fewer
 above.
 
-**Promised:** each of the nine numbers is within `2^-46 (1 + θ)` of exact.
+**Promised:** each of the nine numbers is within `2^-46 (1 + θ) min(1, θ)` of exact, and a
+number of the diagonal within `2^-52` besides, and one unit of the smallest number the
+format has. The `2^-52` is the rounding of a number near one; the rest is relative to the angle,
+so that the part of the Jacobian that is not the identity, which is all that a small
+rotation's has to say, is held to as many places at `10^-9` as at one. It is this that the
+series are for: under a bound that did not shrink with the angle the written forms would
+do at every angle, as the first batch's review of the exponential's own series showed.
 
 ### The Jacobians of the logarithm
 
@@ -292,21 +300,30 @@ without limit toward a whole turn:
 
 A rotation vector from `log!` is at most a half turn long, where `m` is at most `π² / 4`.
 
-**Promised:** each of the nine numbers is within `2^-46 (1 + θ) m` of exact.
+It is not held where a number of it is too large to hold, which needs an angle near the
+top of the format.
+
+**Promised:** each of the nine numbers is within `m` times the Jacobian's own bound for
+its place.
 
 ### The matrix of a rotation
 
 `matrix!(quaternions, out, reports) -> RotationStatus`
 
-For each quaternion `q = (w, x, y, z)`, the three by three matrix `R(q)` with
-`rotate!`'s `x' = R(q) x`:
+For each quaternion `q = (w, u)`, with `u = (x, y, z)`, the three by three matrix `R(q)`
+that `rotate!` applies, `x' = R(q) x`, which is `I + 2 w [u] + 2 [u]²`:
 
-    | w² + x² - y² - z²    2 (x y - w z)        2 (x z + w y)     |
-    | 2 (x y + w z)        w² - x² + y² - z²    2 (y z - w x)     |
-    | 2 (x z - w y)        2 (y z + w x)        w² - x² - y² + z² |
+    | 1 - 2 (y² + z²)    2 (x y - w z)      2 (x z + w y)   |
+    | 2 (x y + w z)      1 - 2 (x² + z²)    2 (y z - w x)   |
+    | 2 (x z - w y)      2 (y z + w x)      1 - 2 (x² + y²) |
 
-As `rotate!` does, it takes the quaternion as given: for one of length `λ` it is `λ²`
-times a rotation matrix. **Promised:** each number within `2^-50 |q|²` of exact.
+It is a rotation matrix where the quaternion is of length one. As `rotate!` does, it
+takes the quaternion as given, and for any quaternion the two agree: the matrix times a
+vector is the vector `rotate!` writes. *As built:* the draft gave the form with `w²` on the
+diagonal, which is the same matrix for a quaternion of length one and not otherwise, and
+the test of that agreement refused it. It is not held where a number of it is too large
+to hold. **Promised:** each number within `2^-50 (1 + |q|²)` of exact, and six units of
+the smallest number the format has.
 
 It is here because **the Jacobians of composition and of action are it and its
 transpose**, and need no call of their own. With increments on the right:

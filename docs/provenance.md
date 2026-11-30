@@ -118,7 +118,10 @@ described the behaviour it needs in words; its own implementation was not read. 
 
 **Rotations.** The exponential and the logarithm of unit quaternions and the action of one on a vector are as
 Solà, Deray and Atchuthan give them in their appendix B, equations 132, 133 and 136 to 138, read as formulas. The
-library its authors publish beside the paper was not read, nor any other implementation.
+library its authors publish beside the paper was not read, nor any other implementation. The Jacobians of the
+exponential and their inverses are the same paper's equations 143 to 147, read as formulas; the series that
+replace two of their coefficients at a small angle are derived in the contract, with coefficients from the
+factorials and the Bernoulli numbers.
 
 ## What was carried over
 

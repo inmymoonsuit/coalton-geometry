@@ -202,6 +202,20 @@ expected of each pair that can be one array. An entry of (key :exempt reason) ha
          (lambda () (list (doubles 0.5d0 0.5d0 -0.5d0 0.5d0) (doubles 1d0 2d0 3d0) (doubles 1d0 2d0 3d0) (indices 9)))
          (lambda (a) (rc:rotate-code (first a) (second a) (third a) (fourth a)))
          '(((1 2) :refused)))
+   ;; A matrix is nine numbers, a vector three and a quaternion four: none of the three has two arrays of one length.
+   (list "coalton-geometry/rotation:jacobian!"
+         (lambda () (list (doubles 0.1d0 0.2d0 0.3d0) (make-array 9 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (rc:jacobian-code (first a) 0 (second a) (third a)))
+         '())
+   (list "coalton-geometry/rotation:jacobian-inverse!"
+         (lambda () (list (doubles 0.1d0 0.2d0 0.3d0) (make-array 9 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (rc:inverse-code (first a) 1 (second a) (third a)))
+         '())
+   (list "coalton-geometry/rotation:matrix!"
+         (lambda () (list (doubles 0.5d0 0.5d0 -0.5d0 0.5d0) (make-array 9 :element-type 'double-float :initial-element 0d0)
+                          (indices 9)))
+         (lambda (a) (rc:matrix-code (first a) (second a) (third a)))
+         '())
    ;; Both ends of a cubic of seventeen control points: thirty-four numbers of the ends, and thirty-four of the
    ;; control points; two ends asked for, and two reports.
    (list "coalton-geometry/spline/curve:end-shape!"
