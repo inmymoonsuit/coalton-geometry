@@ -220,12 +220,16 @@ through the exponential, so an arctangent worse than that would fail it.
 
 ## Batch 12: the Jacobians
 
-*Built 2026-11-30;* [its record](batch12.md) *has what was measured, and it waits for its review.* Three calls, with the statuses, the reports and the
+*Built 2026-11-30;* [its record](batch12.md) *has what was measured. It has been reviewed:* [the review](review12.md) *is kept as its reviewer wrote it, and* [the answers](batch12a.md) *say what each finding changed.* Three calls, with the statuses, the reports and the
 rules of [batch 11](#batch-11-the-exponential-the-logarithm-composition-and-action).
 
 A rotation is moved a little in one of two ways: by a small rotation applied after it in
 its own frame, `q Exp(δ)`, or before it in the fixed frame, `Exp(δ) q`. The first is the
-**right** side and the second the **left**. A matrix is nine doubles, a row after a row.
+**right** side and the second the **left**. A matrix is nine doubles, **a column after a
+column**, as [the conventions](../CONTEXT.md) have every matrix and as the sister library
+does: the number in row `r` and column `c`, counted from nothing, is at place `3 c + r`.
+*As built first* the three calls wrote a row after a row; the review found the two pages
+disagreeing.
 
 ### The Jacobians of the exponential
 
@@ -243,7 +247,12 @@ for which, to the first order in a small `δ`,
 
     Exp(v + δ)  =  Exp(v) Exp(J_r(v) δ)  =  Exp(J_l(v) δ) Exp(v)
 
-`J_l` is the transpose of `J_r`, and is `J_r(-v)`. At `v = 0` both are the identity.
+`J_l` is the transpose of `J_r`, and is `J_r(-v)`, both bit for bit. At `v = 0` both are
+the identity.
+
+**It is always held.** For a vector whose length is too large to be one number the
+matrix is still one of numbers no larger than one: `A` is nothing there and `B` is one,
+each to far beyond a double's last place, and the matrix written is `n nᵀ`.
 
 **How it is computed.** The vector is divided by its length first, `n = v / θ`, and the
 matrix is `I ∓ A [n] + B [n]²` with `A = a θ` and `B = b θ²`, so that no product of the
@@ -256,15 +265,18 @@ its series,
     b  =  1/6 - θ²/120 + θ⁴/5040 - ...  =  Σ (-1)^n θ^(2n) / (2n + 3)!
 
 summed to the term in `θ^16`, the first left out being below `2^-54` of the sum there. At
-`θ = 1` the written form has lost under four places of fifty-three, and it loses fewer
-above.
+`θ = 1` the written form has lost about three places of fifty-three, and it loses fewer
+above. The hand-over at one is a comfortable choice and not a derived one: under the
+promise below the written form would do from about `2^-6`.
 
 **Promised:** each of the nine numbers is within `2^-46 (1 + θ) min(1, θ)` of exact, and a
 number of the diagonal within `2^-52` besides, and one unit of the smallest number the
-format has. The `2^-52` is the rounding of a number near one; the rest is relative to the angle,
-so that the part of the Jacobian that is not the identity, which is all that a small
-rotation's has to say, is held to as many places at `10^-9` as at one. It is this that the
-series are for: under a bound that did not shrink with the angle the written forms would
+format has. The `2^-52` is the rounding of a number near one; the rest is relative to the
+angle, so that the matrix less the identity, taken as a whole, is held to as many places at
+`10^-9` as at one. That is a statement of the whole and of its larger part, the skew one,
+of the angle's own size; the symmetric part, of the size of the angle's square, is held
+against the same bound and so to fewer places of its own, and the diagonal's departure from
+one is under its `2^-52`. It is this that the series are for: under a bound that did not shrink with the angle the written forms would
 do at every angle, as the first batch's review of the exponential's own series showed.
 
 ### The Jacobians of the logarithm
@@ -289,22 +301,31 @@ summed to the term in `θ^22`, the first left out being below `2^-54` of the sum
 **The inverse does not exist at a whole turn**, `θ = 2π` and its multiples, where the
 exponential folds every axis onto no rotation at all; there `cot(θ / 2)` has a pole. No
 double is such a `θ`, and near one the matrix is large and its last places are lost in
-proportion. With `m = (θ / 2)² / sin²(θ / 2)`, which is one at a small angle and grows
-without limit toward a whole turn:
+proportion. With `m = (θ / 2)² / sin²(θ / 2)`, which is one at a small angle, grows without
+limit toward a whole turn, **and is never below `(θ / 2)²`**:
 
 | | | |
 | --- | --- | --- |
 | 0 | `rotation-given` | The matrix is written |
-| 4 | `rotation-near-whole-turn` | `m` is above `2^20`. **The matrix is written**, and is good to fewer places than the promise below would leave it at `m = 2^20`, which is twenty-six |
-| 1 | `rotation-not-held` | A number of it is too large to hold |
+| 4 | `rotation-ill-conditioned` | `m` is above `2^20`: the angle is near a whole turn, or it is above about `2^11` radians, where `m` is that large whatever the angle. **The matrix is written**, and is good to fewer places than the promise below would leave it at `m = 2^20`, which is twenty-six |
+| 1 | `rotation-not-held` | The angle as the arithmetic rounds it, or `C` as computed from it, is too large to hold |
 
-A rotation vector from `log!` is at most a half turn long, where `m` is at most `π² / 4`.
+*Renamed after the review*, which found the report at every large angle, a half turn
+among them, under a name that said a whole turn. A rotation vector from `log!` is at most
+a half turn long, where `m` is at most `π² / 4`.
 
-It is not held where a number of it is too large to hold, which needs an angle near the
-top of the format.
+**When it is not held.** For a vector whose length, as rounded, is above the largest
+double; and for an angle near the top of the format whose `C`, as computed, is: half the
+angle is multiplied by the cotangent, not divided by the sine first, so this is not met
+where `(θ / 2) cot(θ / 2)` can be held. **Above about `2^52` an angle is known to no
+better than a turn**, as the exponential's contract says of its own: there `m`, the
+report and the numbers are those of the angle as rounded, which is many turns from the
+vector's own length, and may be not held where the exact matrix could be. The promise
+below says nothing there in any case.
 
-**Promised:** each of the nine numbers is within `m` times the Jacobian's own bound for
-its place.
+**Promised:** each of the nine numbers is within `m` times the whole of the Jacobian's
+own bound for its place: the part relative to the angle, the diagonal's `2^-52`, and the
+unit of the smallest number, all three.
 
 ### The matrix of a rotation
 
@@ -316,6 +337,8 @@ that `rotate!` applies, `x' = R(q) x`, which is `I + 2 w [u] + 2 [u]²`:
     | 1 - 2 (y² + z²)    2 (x y - w z)      2 (x z + w y)   |
     | 2 (x y + w z)      1 - 2 (x² + z²)    2 (y z - w x)   |
     | 2 (x z - w y)      2 (y z + w x)      1 - 2 (x² + y²) |
+
+written a column after a column: the first three numbers are its first column.
 
 It is a rotation matrix where the quaternion is of length one. As `rotate!` does, it
 takes the quaternion as given, and for any quaternion the two agree: the matrix times a
@@ -357,7 +380,7 @@ Solà, Deray and Atchuthan: the definition of the two Jacobians, II-G; their clo
 for rotations of space, equations 143 to 147; the blocks of composition and action, 140
 to 142, 150 and 151. Todesco and Brüls, 5.1, for why the closed forms fail at a small
 angle. The series' coefficients are the factorials' and the Bernoulli numbers', and the
-angle at which each hands over is derived above, not taken from either paper.
+angle at which each hands over is chosen above, not taken from either paper.
 
 ## Batch 13: an angle followed about an axis
 

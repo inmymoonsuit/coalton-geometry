@@ -4,7 +4,7 @@
   (:local-nicknames (#:arr #:coalton/lisparray) (#:math #:coalton/math))
   (:export #:RotationError #:RotationOutputAliased
            #:RotationStatus #:RotationSuccess #:RotationBadSize #:RotationNonFinite #:RotationBadSide
-           #:rotation-given #:rotation-not-held #:rotation-half-turn #:rotation-no-rotation #:rotation-near-whole-turn
+           #:rotation-given #:rotation-not-held #:rotation-half-turn #:rotation-no-rotation #:rotation-ill-conditioned
            #:exp! #:log! #:compose! #:normalize! #:rotate!
            #:side-right #:side-left
            #:jacobian! #:jacobian-inverse! #:matrix!))
@@ -37,7 +37,7 @@
   (declare rotation-given UFix)
   (define rotation-given "The answer is written." 0)
   (declare rotation-not-held UFix)
-  (define rotation-not-held "A number on the way to the answer is too large to hold. The answer's numbers are written as not numbers." 1)
+  (define rotation-not-held "A number of the answer, or one the call says it needs on the way, is too large to hold. The answer's numbers are written as not numbers." 1)
   (declare rotation-half-turn UFix)
   (define rotation-half-turn "The rotation is a half turn or within the arithmetic's reach of one: the scalar part of its quaternion is nothing beside its largest number. There a quaternion and its negative, and a rotation vector and its negative, are one rotation, and which of the two is written rests on the sign of a number that is noise. The answer is written." 2)
   (declare rotation-no-rotation UFix)
@@ -294,8 +294,8 @@
 
   ;; ---- The Jacobians ---------------------------------------------------------------------------
 
-  (declare rotation-near-whole-turn UFix)
-  (define rotation-near-whole-turn "From jacobian-inverse!: the angle is near a whole turn, where the inverse does not exist; the matrix is large and its last places are lost in proportion. The matrix is written." 4)
+  (declare rotation-ill-conditioned UFix)
+  (define rotation-ill-conditioned "From jacobian-inverse!: (angle / 2)^2 over the square of its sine is above 2^20, which it is near a whole turn, where the inverse does not exist, and at every angle above about 2^11. The matrix is written, and its last places are lost in that proportion." 4)
 
   (declare side-right UFix)
   (define side-right "The increment is applied after the rotation, in the rotation's own frame." 0)
@@ -304,8 +304,6 @@
 
   (declare series-below-one F64)
   (define series-below-one "Below this angle the coefficients that lose places to a subtraction are taken from their series." 1.0d0)
-  (declare whole-turn-reach F64)
-  (define whole-turn-reach "2^20: above this, (angle / 2)^2 over the square of its sine is a whole turn's." #.(cl:scale-float 1d0 20))
 
   (declare identity! (arr:LispArray F64 * UFix -> Void))
   (define (identity! out base)
@@ -318,15 +316,15 @@
   (inline)
   (declare skew-and-square! (arr:LispArray F64 * UFix * F64 * F64 * F64 * F64 * F64 -> Void))
   (define (skew-and-square! out base nx ny nz first second)
-    "The matrix I + first [n] + second [n]^2 for a unit vector n, a row after a row. [n] is the matrix of the cross product by n, and [n]^2 is n n^T - I."
+    "The matrix I + first [n] + second [n]^2 for a unit vector n, a column after a column. [n] is the matrix of the cross product by n, and [n]^2 is n n^T - I."
     (arr:set! out base (- 1.0d0 (* second (+ (* ny ny) (* nz nz)))))
-    (arr:set! out (+ base 1) (- (* second (* nx ny)) (* first nz)))
-    (arr:set! out (+ base 2) (+ (* second (* nx nz)) (* first ny)))
-    (arr:set! out (+ base 3) (+ (* second (* nx ny)) (* first nz)))
+    (arr:set! out (+ base 1) (+ (* second (* nx ny)) (* first nz)))
+    (arr:set! out (+ base 2) (- (* second (* nx nz)) (* first ny)))
+    (arr:set! out (+ base 3) (- (* second (* nx ny)) (* first nz)))
     (arr:set! out (+ base 4) (- 1.0d0 (* second (+ (* nx nx) (* nz nz)))))
-    (arr:set! out (+ base 5) (- (* second (* ny nz)) (* first nx)))
-    (arr:set! out (+ base 6) (- (* second (* nx nz)) (* first ny)))
-    (arr:set! out (+ base 7) (+ (* second (* ny nz)) (* first nx)))
+    (arr:set! out (+ base 5) (+ (* second (* ny nz)) (* first nx)))
+    (arr:set! out (+ base 6) (+ (* second (* nx nz)) (* first ny)))
+    (arr:set! out (+ base 7) (- (* second (* ny nz)) (* first nx)))
     (arr:set! out (+ base 8) (- 1.0d0 (* second (+ (* nx nx) (* ny ny))))))
 
   (declare one-jacobian! (arr:LispArray F64 * UFix * F64 * Boolean * arr:LispArray F64 * arr:LispArray UFix -> Void))
@@ -345,32 +343,44 @@
     (let zs = (/ z most))
     (let root = (root-of-squares3 xs ys zs))
     (let angle = (* most root))
-    (unless (finite? angle)
-      (return (blank! i 9 rotation-not-held out reports)))
     (let nx = (/ xs root))
     (let ny = (/ ys root))
     (let nz = (/ zs root))
+    (unless (finite? angle)
+      ;; A vector too long for its length to be one number. Its Jacobian is still a matrix of numbers no larger
+      ;; than one: A = (1 - cos t) / t is nothing there and B = 1 - sin t / t is one, each to far beyond a double's
+      ;; last place, whatever the angle is. Its inverse rests on the angle itself, which is not to be had.
+      (if inverse
+          (return (blank! i 9 rotation-not-held out reports))
+          (progn
+            (skew-and-square! out base nx ny nz 0.0d0 1.0d0)
+            (return (arr:set! reports i rotation-given)))))
     (let half = (* 0.5d0 angle))
     (let square = (* angle angle))
     (cond
       (inverse
        ;; C = 1 - (t / 2) cot(t / 2), which below an angle of one loses places to its subtraction and is its series,
        ;; the sum of |B_2n| t^(2n) / (2n)!.
+       ;; Half of the smallest number there is rounds to nothing, and nothing over its own sine is no number: there
+       ;; the quotient is one. The cotangent is formed before it is multiplied by half the angle, so that the
+       ;; product does not pass the top of the format where the quotient alone would.
        (let sine = (sin half))
-       (let wide = (/ half sine))
+       (let wide = (if (zero? half) 1.0d0 (/ half sine)))
        (let c = (if (< angle series-below-one)
                     (* square (+ #.(cl:coerce (cl:/ 1 12) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 1 720) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 1 30240) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 1 1209600) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 1 47900160) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 691 1307674368000) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 1 74724249600) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 3617 10670622842880000) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 43867 5109094217170944000) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 174611 802857662698291200000) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 77683 14101100039391805440000) 'cl:double-float) (* square #.(cl:coerce (cl:/ 236364091 1693824136731743669452800000) 'cl:double-float))))))))))))))))))))))))
-                    (- 1.0d0 (* wide (cos half)))))
+                    (- 1.0d0 (* half (/ (cos half) sine)))))
        (skew-and-square! out base nx ny nz (* way half) c)
        (for ((k 0 (+ k 1))) :while (< k 9)
          (unless (finite? (arr:aref out (+ base k)))
            (return (blank! i 9 rotation-not-held out reports))))
-       (arr:set! reports i (if (> (* wide wide) whole-turn-reach) rotation-near-whole-turn rotation-given)))
+       (arr:set! reports i (if (> (abs wide) #.(cl:scale-float 1d0 10)) rotation-ill-conditioned rotation-given)))
       (True
        ;; A = (1 - cos t) / t is 2 sin^2(t / 2) / t, in which nothing is subtracted. B = 1 - sin t / t loses places
        ;; below an angle of one and is its series there, the sum of (-1)^n t^(2n + 2) / (2n + 3)!.
+       ;; Half of the smallest number there is rounds to nothing, and nothing over nothing is no number: there A,
+       ;; which is half the angle, is nothing to the one place it could have.
        (let sine = (sin half))
-       (let a = (* sine (/ sine half)))
+       (let a = (if (zero? half) 0.0d0 (* sine (/ sine half))))
        (let b = (if (< angle series-below-one)
                     (* square (+ #.(cl:coerce (cl:/ 1 6) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ -1 120) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 1 5040) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ -1 362880) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 1 39916800) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ -1 6227020800) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ 1 1307674368000) 'cl:double-float) (* square (+ #.(cl:coerce (cl:/ -1 355687428096000) 'cl:double-float) (* square #.(cl:coerce (cl:/ 1 121645100408832000) 'cl:double-float))))))))))))))))))
                     (- 1.0d0 (/ (sin angle) angle))))
@@ -397,19 +407,19 @@
 
   (declare jacobian! (arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> RotationStatus))
   (define (jacobian! vectors side out reports)
-    "For each rotation vector v: into out, nine doubles, a row after a row, the Jacobian of the exponential at v on the side given, side-right or side-left: the matrix J for which Exp(v + d) is Exp(v) Exp(J d) on the right, and Exp(J d) Exp(v) on the left, to the first order in a small d; and into reports whether it is given. Any status but RotationSuccess writes nothing. See docs/rotation.md."
+    "For each rotation vector v: into out, nine doubles, a column after a column, the Jacobian of the exponential at v on the side given, side-right or side-left: the matrix J for which Exp(v + d) is Exp(v) Exp(J d) on the right, and Exp(J d) Exp(v) on the left, to the first order in a small d; and into reports whether it is given. Any status but RotationSuccess writes nothing. See docs/rotation.md."
     (jacobians! vectors side False out reports))
 
   (declare jacobian-inverse! (arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> RotationStatus))
   (define (jacobian-inverse! vectors side out reports)
-    "For each rotation vector v: into out, nine doubles, a row after a row, the inverse of the Jacobian of the exponential at v on the side given, which is the derivative of the logarithm: for v = Log(q), Log(q Exp(d)) is v + J d on the right and Log(Exp(d) q) is v + J d on the left, to the first order; and into reports whether it is given, and whether the angle is near a whole turn, where there is no inverse. Any status but RotationSuccess writes nothing. See docs/rotation.md."
+    "For each rotation vector v: into out, nine doubles, a column after a column, the inverse of the Jacobian of the exponential at v on the side given, which is the derivative of the logarithm: for v = Log(q), Log(q Exp(d)) is v + J d on the right and Log(Exp(d) q) is v + J d on the left, to the first order; and into reports whether it is given, and whether it is ill-conditioned, as it is near a whole turn, where there is no inverse. Any status but RotationSuccess writes nothing. See docs/rotation.md."
     (jacobians! vectors side True out reports))
 
   ;; ---- The matrix of a rotation ---------------------------------------------------------------
 
   (declare matrix! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> RotationStatus))
   (define (matrix! quaternions out reports)
-    "For each quaternion (w, u): into out, nine doubles, a row after a row, the matrix that rotate! applies, I + 2 w [u] + 2 [u]^2, which is the rotation's matrix where the quaternion is of length one; and into reports whether it is given. Any status but RotationSuccess writes nothing. See docs/rotation.md."
+    "For each quaternion (w, u): into out, nine doubles, a column after a column, the matrix that rotate! applies, I + 2 w [u] + 2 [u]^2, which is the rotation's matrix where the quaternion is of length one; and into reports whether it is given. Any status but RotationSuccess writes nothing. See docs/rotation.md."
     (let (values count remainder) = (math:divMod (arr:length quaternions) 4))
     (unless (and (zero? remainder)
                  (== (arr:length out) (* 9 count))
@@ -424,13 +434,13 @@
       (let z = (arr:aref quaternions (+ (* 4 i) 3)))
       (let base = (* 9 i))
       (arr:set! out base (- 1.0d0 (* 2.0d0 (+ (* y y) (* z z)))))
-      (arr:set! out (+ base 1) (* 2.0d0 (- (* x y) (* w z))))
-      (arr:set! out (+ base 2) (* 2.0d0 (+ (* x z) (* w y))))
-      (arr:set! out (+ base 3) (* 2.0d0 (+ (* x y) (* w z))))
+      (arr:set! out (+ base 1) (* 2.0d0 (+ (* x y) (* w z))))
+      (arr:set! out (+ base 2) (* 2.0d0 (- (* x z) (* w y))))
+      (arr:set! out (+ base 3) (* 2.0d0 (- (* x y) (* w z))))
       (arr:set! out (+ base 4) (- 1.0d0 (* 2.0d0 (+ (* x x) (* z z)))))
-      (arr:set! out (+ base 5) (* 2.0d0 (- (* y z) (* w x))))
-      (arr:set! out (+ base 6) (* 2.0d0 (- (* x z) (* w y))))
-      (arr:set! out (+ base 7) (* 2.0d0 (+ (* y z) (* w x))))
+      (arr:set! out (+ base 5) (* 2.0d0 (+ (* y z) (* w x))))
+      (arr:set! out (+ base 6) (* 2.0d0 (+ (* x z) (* w y))))
+      (arr:set! out (+ base 7) (* 2.0d0 (- (* y z) (* w x))))
       (arr:set! out (+ base 8) (- 1.0d0 (* 2.0d0 (+ (* x x) (* y y)))))
       (arr:set! reports i rotation-given)
       (for ((k 0 (+ k 1))) :while (< k 9)

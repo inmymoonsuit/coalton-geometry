@@ -2,6 +2,20 @@
 
 Changes a caller can meet.
 
+## 0.12.1 — 2026-11-30
+
+The Jacobians, after their review. [The review](docs/review12.md) is kept as written, and
+[the answers](docs/batch12a.md) say what each finding changed.
+
+- **`jacobian!`, `jacobian-inverse!` and `matrix!` write a matrix a column after a column**,
+  as the conventions say and the sister library does. 0.12.0 wrote a row after a row.
+- **`rotation-near-whole-turn` is renamed `rotation-ill-conditioned`**, since it is given at
+  every large angle and not only near a whole turn.
+- `jacobian!` no longer writes not-a-number for a vector whose length is the smallest
+  number there is, and is given for a vector too long for its length to be one number.
+  `jacobian-inverse!` is given where its numbers can be held and half the angle over its
+  sine cannot.
+
 ## 0.12.0 — 2026-11-30
 
 New calls in `coalton-geometry/rotation`: `jacobian!`, the right or the left Jacobian of

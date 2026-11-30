@@ -281,7 +281,7 @@ scale to POWER, and those at OTHER-PLACES."
                   (let* ((v (map 'list #'rational vectors)) (length (rational (sqrt (float (reduce #'+ (mapcar (lambda (x) (* x x)) '(1/4 1/2 3/4))) 1d0))))
                          (size (* (expt 2 k) length)))
                     (float (/ (loop :for row :below 3
-                                    :maximize (abs (- (loop :for column :below 3 :sum (* (rational (aref matrix (+ (* 3 row) column))) (nth column v)))
+                                    :maximize (abs (- (loop :for column :below 3 :sum (* (rational (aref matrix (+ (* 3 column) row))) (nth column v)))
                                                       (nth row v))))
                               (* size (+ 1 size)))
                            1d0))))
