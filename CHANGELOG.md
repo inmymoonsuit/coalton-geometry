@@ -2,6 +2,17 @@
 
 Changes a caller can meet.
 
+## 0.7.0 — 2026-11-29
+
+New call `foot-derivatives!` in `coalton-geometry/conic/ellipse`: the derivatives of a
+foot's angle in the point, the centre, the two radii, the cosine and the sine, eight
+numbers with a bound on the error of each, and a report where the point is on the evolute
+and the angle has none. [The contract](docs/conic-ellipse.md#the-derivatives-of-a-foots-angle)
+and [batch 7's record](docs/batch7.md) have the rest. Nothing that was there changed.
+
+For those who build it: `COALTON_GEOMETRY_TESTS` runs some of the suite's tests alone, and a
+roster of planted defects may name the tests that guard it. The complete check is unchanged.
+
 ## 0.6.0 — 2026-11-29
 
 Two calls in `coalton-geometry/conic/ellipse` that follow one foot instead of finding all:

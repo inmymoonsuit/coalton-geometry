@@ -57,7 +57,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Loaded toolchain differs from the pin.' }
     & $Python $toolchainCheck --selftest (Join-Path $buildRoot 'toolchain-selftest')
     if ($LASTEXITCODE -ne 0) { throw 'Toolchain checker control failed.' }
-    Write-Output "CHECK-PASS safety=$Safety"
+    # Some of the tests are not the check: only the whole suite may say CHECK-PASS.
+    if ($env:COALTON_GEOMETRY_TESTS) { Write-Output "CHECK-CHOSEN-PASS safety=$Safety tests=$($env:COALTON_GEOMETRY_TESTS)" }
+    else { Write-Output "CHECK-PASS safety=$Safety" }
 }
 finally {
     foreach ($name in $environment.Keys) {

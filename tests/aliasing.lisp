@@ -220,7 +220,15 @@ expected of each pair that can be one array. An entry of (key :exempt reason) ha
          (let ((search (ellipse:make-feet-search 44 600)))
            (lambda (a) (ec:follow-code search (first a) (second a) (third a) (fourth a) (fifth a) (sixth a) 0d0
                                        (seventh a) (eighth a))))
-         '(((0 1) :same) ((2 3) :same) ((5 7) :refused)))))
+         '(((0 1) :same) ((2 3) :same) ((5 7) :refused)))
+   ;; One point: its eight derivatives and their eight bounds have one length, and both are written.
+   (list "coalton-geometry/conic/ellipse:foot-derivatives!"
+         (lambda () (list (doubles 0d0 0d0 5d0 2d0 0.8d0 0.6d0) (doubles 6d0 3d0) (doubles 0.5d0)
+                          (make-array 8 :element-type 'double-float :initial-element 0d0)
+                          (make-array 8 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (let ((search (ellipse:make-feet-search 44 600)))
+           (lambda (a) (ec:derivatives-code search (first a) (second a) (third a) (fourth a) (fifth a) (sixth a))))
+         '(((3 4) :refused)))))
 
 (defun alias-missing (inventory keys)
   "Members of the inventory the roster does not name, and names in the roster that are not members."

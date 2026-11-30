@@ -1,8 +1,8 @@
 # Batch plan
 
 State: reviewed and accepted by the library's first consumer on 2026-11-22. **Batches 1
-to 6 are built** (records: [batch 1](batch1.md), [batch 2](batch2.md),
-[batch 3](batch3.md), [batch 4](batch4.md), [batch 5](batch5.md), [batch 6](batch6.md), and [an outside audit of the three](batch3a.md)); nothing else is. [The roadmap](../ROADMAP.md) has the
+to 7 are built** (records: [batch 1](batch1.md), [batch 2](batch2.md),
+[batch 3](batch3.md), [batch 4](batch4.md), [batch 5](batch5.md), [batch 6](batch6.md), [batch 7](batch7.md), and [an outside audit of the three](batch3a.md)); nothing else is. [The roadmap](../ROADMAP.md) has the
 consumer's ranking this plan follows; [the design notes](design.md) have the decisions
 every batch rests on.
 
@@ -33,7 +33,7 @@ need, adjusted so that nothing is built before what it stands on.
 | 4, built | `spline/nearest` | The derivatives of that parameter with respect to the point and the control points, each with a bound, and a report where there is none. [Its section](spline-nearest.md#derivatives-of-the-foot-asked-for-apart) | 3 |
 | 5, built | `conic/ellipse` | Every foot of a point on an ellipse, the nearest and the farthest marked. [Contract](conic-ellipse.md) | nothing |
 | 6, built | `conic/ellipse` | One foot followed from where it was, from one state and along a segment of states, with the end of its stretch reported. [Its section](conic-ellipse.md#a-foot-followed-from-where-it-was) | 5 |
-| 7 | `conic/ellipse` | The derivatives of a foot's angle in the point, the centre, the radii and the rotation | 5 |
+| 7, built | `conic/ellipse` | The derivatives of a foot's angle in the point, the centre, the radii, and the cosine and sine of the rotation, each with a bound. [Its section](conic-ellipse.md#the-derivatives-of-a-foots-angle) | 5 |
 | 8 | `conic/ellipse` | The radius of curvature and the direction of leaving at an angle, with their derivatives | nothing |
 | 9 | `conic/parabola` | The difference of a point's distances from the focus and the directrix with its gradient, and the direction of leaving and radius of curvature at a point | nothing |
 | 10 | `spline/curve` | The direction of leaving and the radius of curvature of a spline at an end, with their derivatives in the control points | 2 |

@@ -8,6 +8,7 @@ A roster is a Python file defining
 
     PASS_MARKS = ("A-LINE-THE-CHECK-PRINTS-ON-SUCCESS", ...)
     PLANTS = [(file, label, old, new), ...]          # or (file, label, old, new, expected)
+    TESTS = ("run-some-tests", ...)                  # optional: the tests that guard these plants
 
 Each plant replaces OLD, which must occur exactly once in FILE, by NEW. The verdicts:
 
@@ -21,6 +22,12 @@ there so that a roster can hold the runner's own controls. The run fails unless 
 has its expected verdict and the restored sources pass.
 
 A CAUGHT line names the pass marks that went missing, which is which checks noticed.
+
+A roster with TESTS runs only those tests of the suite for each plant, which is minutes saved a
+plant. Its pass marks are then the ones of PASS_MARKS that the unplanted source prints with those
+tests alone, found by a run before the first plant, and the line the check prints for a chosen
+run. The complete check, at both safety policies, is still owed once on the final tree: a chosen
+run never prints CHECK-PASS.
 
 One process at a time. Sources are restored whatever happens. Logs go under build/plants/.
 
@@ -42,6 +49,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 LOGS = ROOT / "build" / "plants"
 COMMAND = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "scripts" / "check.ps1"),
            "-Safety", "1", "-DynamicSpaceMb", "1024"]
+CHOSEN_MARK = "CHECK-CHOSEN-PASS safety=1"
+ENVIRONMENT = dict(os.environ)
+ENVIRONMENT.pop("COALTON_GEOMETRY_TESTS", None)
 NOT_COMPILED = ("COMPILE-FILE-ERROR", "The compiler warned while building", "Invalid toplevel form",
                 "READ error", "end of file on")
 
@@ -61,7 +71,7 @@ def wait_until_free() -> None:
 def run(log_name: str, pass_marks) -> tuple[list[str], bool]:
     """Run the checks. Returns the pass marks seen and whether the sources failed to compile."""
     wait_until_free()
-    done = subprocess.run(COMMAND, capture_output=True, text=True, cwd=ROOT)
+    done = subprocess.run(COMMAND, capture_output=True, text=True, cwd=ROOT, env=ENVIRONMENT)
     text = done.stdout + "\n" + done.stderr
     LOGS.mkdir(parents=True, exist_ok=True)
     (LOGS / log_name).write_text(text, encoding="utf-8", errors="replace")
@@ -93,6 +103,15 @@ def main() -> int:
         return 0
     stem = roster_path.stem
     as_expected = True
+    tests = tuple(roster.get("TESTS", ()))
+    if tests:
+        ENVIRONMENT["COALTON_GEOMETRY_TESTS"] = ",".join(tests)
+        seen, not_compiled = run(f"{stem}-before.log", pass_marks + (CHOSEN_MARK,))
+        if not_compiled or CHOSEN_MARK not in seen or len(seen) < 2:
+            print(f"The unplanted source does not pass the chosen tests; marks seen: {seen}")
+            return 1
+        pass_marks = tuple(seen)
+        print(f"chosen tests: {', '.join(tests)}; their pass marks: {', '.join(pass_marks)}", flush=True)
     try:
         for index, (name, label, old, new, expected) in enumerate(plants):
             if selected and str(index) not in selected:

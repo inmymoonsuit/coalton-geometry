@@ -27,10 +27,11 @@ there are and what each must have; this page is the order of work and the tools.
    entries. For the scale sweep, declare an entry `:measure` first, read what it prints,
    and only then write the ranges down; a `:limit` is a finding to fix or to state in the
    contract, not a line to copy.
-7. **Planted defects.** Write a roster under `tests/plants/` and run it. Every plant must
-   compile and be caught. A plant that is missed means a test is missing or a fixture
+7. **Planted defects.** Write a roster under `tests/plants/`, naming in `TESTS` the tests
+   that guard the batch, and run it. Every plant must compile and be caught. A plant that is missed means a test is missing or a fixture
    never reaches the code it guards; fix that, not the plant.
-8. **Both checks**, safety 1 then safety 0, on the final tree.
+8. **Both checks**, safety 1 then safety 0, once, on the final tree. While building, run
+   the batch's own tests alone; [the commands](#the-commands) say how.
 9. **The record**, `docs/batchN.md`, and the changelog, roadmap and README. Then commit,
    and send the consumer's reviewer the commit range.
 
@@ -58,6 +59,18 @@ prints a verdict for each: `CAUGHT`, `MISSED`, or `INVALID` for a plant that did
 compile and so tested nothing. A `CAUGHT` line names the checks that noticed. Logs go
 under `build/plants/`. Each batch has its roster: `tests/plants/batch1.py` is the first
 module's.
+
+A roster that names its `TESTS` runs only those for each plant, after one run of the
+unplanted source to learn which pass marks they print. The same choice is there by hand:
+
+```powershell
+$env:COALTON_GEOMETRY_TESTS = 'run-angle-derivative-tests,run-aliasing-tests'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check.ps1
+Remove-Item Env:COALTON_GEOMETRY_TESTS
+```
+
+That run prints `CHECK-CHOSEN-PASS` and never `CHECK-PASS`: it is for building, and the
+complete check is what a commit is held to.
 
 On a machine shared with other work, the runner can be told to wait: set
 `COALTON_GEOMETRY_PLANTS_WAIT` to a command that exits 0 when the machine is free, and it

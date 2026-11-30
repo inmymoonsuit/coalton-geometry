@@ -1,8 +1,9 @@
 # The feet of a point on an ellipse
 
-**State: `make-feet-search` and `feet!` are built in batch 5, and `held-foot!` and
-`follow-foot!` in batch 6, both 2026-11-29.** [Batch 5's record](batch5.md) and
-[batch 6's](batch6.md) have what was measured. The interface is the one settled with the
+**State: `make-feet-search` and `feet!` are built in batch 5, `held-foot!` and
+`follow-foot!` in batch 6, and `foot-derivatives!` in batch 7, all 2026-11-29.**
+[Batch 5's record](batch5.md), [batch 6's](batch6.md) and [batch 7's](batch7.md) have what
+was measured. The interface is the one settled with the
 first consumer, [at the end](#settled-with-the-first-consumer); the code waits for its
 review.
 
@@ -244,7 +245,8 @@ arc can be, and `U_max` the greatest.
 - **`feet!` does not take a hint.** Each point is searched from nothing.
   [A foot followed from where it was](#a-foot-followed-from-where-it-was) is two calls of
   its own.
-- **It does not differentiate.** The derivatives of a foot's angle are a batch after.
+- **`feet!` does not differentiate.** [The derivatives of a foot's angle](#the-derivatives-of-a-foots-angle)
+  are a call of their own.
 - **It treats no hyperbola or parabola.**
 
 ## A foot followed from where it was
@@ -347,6 +349,56 @@ values are found finite and before the ellipse's radii. An angle given that is n
 `EllipseNonFinite`. `out` that is the ellipse, the points or the angles, and `reports` that
 is `kinds`, are `EllipseOutputAliased`. Nothing is allocated.
 
+## The derivatives of a foot's angle
+
+`foot-derivatives!(search, ellipse, points, angles, out, bounds, reports) -> EllipseStatus`
+
+For each point and the angle of a foot of it, as any of the calls above returned it: how
+that angle moves with each of the eight numbers it depends on. `out` is eight doubles a
+point, in this order: the derivative in the point's two coordinates, in the centre's two,
+in the radius `a`, in the radius `b`, in the cosine `c` and in the sine `s`. `bounds` is
+eight doubles a point, a bound on the error of each. `reports` is one number:
+
+| | | |
+| --- | --- | --- |
+| 0 | `derivative-given` | The eight derivatives and their bounds are written |
+| 1 | `derivative-not-shown` | The slope `E'` at the angle is within its error of zero: the point is on the evolute or as near it as the arithmetic's error reaches, where two feet are one and the angle has no derivative. Nothing but the report is written |
+| 2 | `derivative-not-held` | A quantity, a derivative or a bound is too large to hold |
+
+**The cosine and the sine are two numbers here, as everywhere in this module.** The
+derivative in the rotation as an angle `ρ` is the caller's: where its pair is
+`(cos ρ, sin ρ)`, it is `-s` times the derivative in `c` plus `c` times the derivative in
+`s`.
+
+A foot is a root of `E(θ; q) = 0`, and where `E' = ∂E/∂θ` is not zero the implicit function
+theorem gives `∂θ/∂q = -(∂E/∂q) / E'` for each number `q`. With `sin` and `cos` those of
+`θ`, `p = X - (cx, cy)`, and `(x0, y0)` the point turned back:
+
+    ∂E/∂X_x = -a c sin - b s cos        ∂E/∂X_y = -a s sin + b c cos
+    ∂E/∂cx  = -∂E/∂X_x                  ∂E/∂cy  = -∂E/∂X_y
+    ∂E/∂a   = 2 k a sin cos - x0 sin    ∂E/∂b   = -2 k b sin cos + y0 cos
+    ∂E/∂c   = 2 c (a² - b²) sin cos - a p_x sin + b p_y cos
+    ∂E/∂s   = 2 s (a² - b²) sin cos - a p_y sin - b p_x cos
+
+**What the numbers are.** The formulas at the angle given, each within its bound. At a foot
+they are the foot's derivatives; at an angle within its own bound of a foot they differ by a
+term of the first order in that distance, which no bound here includes, as for
+[the derivatives of a spline's foot](spline-nearest.md#derivatives-of-the-foot-asked-for-apart).
+
+**The bound.** Each numerator is a sum of two or three products of numbers each within
+`2^-52` of exact relatively, so it is within `2^-48` of the sum of their magnitudes; the two
+in the radii carry `x0` and `y0`, each off by `e_x`, as well. The slope is within `e0` of
+exact, and is shown away from zero where its magnitude is above `e0 (1 + 2^-40)`; then its
+magnitude is at least `λ = (|E'| - e0)(1 - 2^-40)`, and a quotient `q̂` is within
+
+    (e_n + |q̂| e0) / λ  ×  (1 + 2^-40)  +  2^-40 |q̂|  +  2^-1060
+
+of exact, with `e_n` the numerator's error.
+
+Outcomes are as for the calls above, without a tolerance or a kind. `out` or `bounds` that
+is the other, the ellipse, the points or the angles is `EllipseOutputAliased`. Nothing is
+allocated: one evaluation of the equation and eight divisions a point.
+
 ## Cost
 
 Not measured. In count: eight evaluations of `E` for the origin; one for each arc looked
@@ -384,6 +436,8 @@ Asked on 2026-11-29 and answered the same day:
    commit.
 3. **No order of the radii**, and a circle with its centre reported.
 4. **Batched**, with nothing allocated. The consumer mostly calls it with one point.
+7. **The derivatives** are in the cosine and the sine as two numbers, eight in all, the
+   consumer applying its own chain rule for the rotation as an angle.
 6. **The two calls that follow a foot** were described by the consumer and agreed as built:
    the kind in place of its own word for it; an end reported at the angle given where the
    slope has the other sign there; the follow started from the one-state answer; and a cusp

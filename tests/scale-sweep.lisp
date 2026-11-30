@@ -227,6 +227,37 @@ refusal of the run."
 (defun sweep-roster ()
   "The entries."
   (append (list
+   ;; The angle does not move with the scale: its derivatives in a length move by the scale to the
+   ;; power -1, and those in the cosine and the sine do not move.
+   (sweep-entry "derivatives of a foot's angle, the radii and the points scaled"
+       (ellipse:foot-derivatives!) 1d-13
+       '((-1020 -520 :limit) (-512 -510 :close) (-400 400 :exact) (510 1000 :limit) (1020 1020 :refused))
+     (lambda (k)
+       (let* ((search (ellipse:make-feet-search 44 600))
+              (out (make-array 16 :element-type 'double-float :initial-element 0d0))
+              (bounds (make-array 16 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9))
+              (status (ellipse:foot-derivatives! search
+                                                 (doubles 0d0 0d0 (sweep-number 5d0 k) (sweep-number 2d0 k)
+                                                          0.8775825618903728d0 0.479425538604203d0)
+                                                 (sweep-array (doubles 6d0 3d0 1d0 0.5d0) k)
+                                                 (doubles -0.03888119666383839d0 1.4d0) out bounds reports)))
+         (unless (eq status (coalton:coalton ellipse:EllipseSuccess))
+           (error "foot-derivatives! returned ~A" status))
+         (unless (every #'zerop reports)
+           (error "foot-derivatives! gave none: reports ~S" reports))
+         ;; A derivative is promised to within its bound. Where the number added for underflow is
+         ;; most of that bound it is wide beside the derivatives themselves: such a run is a refusal.
+         (dotimes (i 2)
+           (loop :for (from to) :in '((0 6) (6 8))
+                 :do (let ((largest (loop :for j :from from :below to :maximize (abs (aref out (+ (* 8 i) j))))))
+                       (loop :for j :from from :below to
+                             :do (unless (<= (aref bounds (+ (* 8 i) j)) (* 1d-9 largest))
+                                   (error "foot-derivatives! bounded a derivative no better than a part in ~S" 1d9))))))
+         (flet ((columns (from to) (coerce (loop :for i :below 2 :append (loop :for j :from from :below to
+                                                                            :collect (aref out (+ (* 8 i) j))))
+                                           '(simple-array double-float (*)))))
+           (list (sweep-out "in lengths" (columns 0 6) -1) (sweep-out "in the pair" (columns 6 8) 0)
+                 (sweep-out "finite bounds" (reduce #'max bounds) 0 :kind :within :bound most-positive-double-float))))))
    (sweep-entry "a foot followed along a segment, the radii and the points scaled"
        (ellipse:follow-foot!) 1d-13
        '((-1020 -520 :limit) (-512 -512 :close) (-510 400 :exact) (510 1020 :limit))
