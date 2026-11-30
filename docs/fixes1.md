@@ -165,16 +165,25 @@ foot on a slope it has not shown.
 
 | Roster | |
 | --- | --- |
-| `fixes1.py`, new: the walk's step, and six in the shared arithmetic | 7 of 7 caught |
+| `fixes1.py`, new: two in the walk, and six in the shared arithmetic | 8 of 8 caught |
 | `batch8.py`, brought to the rewritten routines, with the two that form a product early | 22 of 22 caught |
 | `batch9.py`, the same, with the parameter halved early | 26 of 26 caught |
 | `batch10.py`, the same, with the turn over the length formed early | 24 of 24 caught |
 
-**Two plants were taken out of `fixes1.py`**, each missed and each right to be: a foot
-written with nothing asked of the slope beyond it, and its enclosure not doubled. Each
-weakens what the certificate claims and makes no answer false, for reasons the roster
-gives, and the reviewer saw the same of its own plants: the checks see outcomes, not a
-certificate's inner claims.
+**One plant was taken out of `fixes1.py` and stays out**: the enclosure of a foot not
+doubled. It weakens what the certificate claims and makes no answer false, and the
+reviewer judged the same.
+
+**One was taken out wrongly, and is back.** *Corrected 2026-11-30, after the consumer's
+second review.* A foot written with nothing asked of the slope beyond it was missed by the
+cusp's fixtures, and this record argued that it makes no answer false. The argument held
+for the cusp, where three real roots are near, and not beside a fold with no foot near,
+where the nearest roots are a complex pair: there the plant writes a foot where there is
+none, and the reviewer measured 816 of them. A fixture of that shape is added,
+`held-fold-tests`: points within a hundred units of `2 × 10^-16` of the evolute on both
+sides, at three parameters on two ellipses, asked from sixteen angles beside the fold for
+both kinds, each foot written held to the exact equation. The plant is restored and is
+caught by it. The code did not change.
 
 Five were invalid as first written, an unused name each, and were rewritten.
 

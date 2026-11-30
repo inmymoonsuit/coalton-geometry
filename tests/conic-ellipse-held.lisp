@@ -117,8 +117,35 @@ with the point a little inside the cusp, where the feet are within 10^-6 of 0."
     (assert (plusp others) () "Beside the cusp every answer was a foot: ~D." feet)
     (list feet others)))
 
+(defun held-fold-tests (record)
+  "Beside a fold, within the equation's error of it, away from the cusps. A point of the evolute is where two feet are
+one; a hair to one side of it they are two, a hair apart, and a hair to the other they are none: the equation comes
+within its error of nothing there and does not reach it, and its nearest roots are not real. Asked from an angle
+beside the fold, the equation is within its error and its slope is small and still has a sign. A foot may be written
+only where there is one: every foot written is held, by the exact equation, to have a root of its kind inside its
+enclosure, and on the side with no feet none can be."
+  (let ((feet 0) (others 0))
+    (dolist (shape '((5d0 2d0) (2d0 3.5d0)))
+      (destructuring-bind (a b) shape
+        (dolist (parameter '(0.3d0 1.1d0 -0.8d0))
+          (let* ((conic (doubles 0d0 0d0 a b 1d0 0d0)) (difference (- (* a a) (* b b)))
+                 (ex (* (/ difference a) (expt (cos parameter) 3))) (ey (* (/ difference b) -1 (expt (sin parameter) 3)))
+                 ;; Across the evolute is along the ellipse at that angle.
+                 (tx (* -1 a (sin parameter))) (ty (* b (cos parameter))) (size (sqrt (+ (* tx tx) (* ty ty)))))
+            (dolist (units '(-100 -10 -3 -1 0 1 3 10 100))
+              (let ((point (doubles (+ ex (* units 2d-16 (/ tx size))) (+ ey (* units 2d-16 (/ ty size))))))
+                (dolist (aside '(1d-9 -1d-9 1d-8 -1d-8 1d-7 -1d-7 1d-6 -1d-6))
+                  (dolist (kind '(1 2))
+                    (multiple-value-bind (out reports)
+                        (held-check "beside a fold" conic point (doubles (+ parameter aside)) (indices kind) record)
+                      (declare (ignore out))
+                      (if (= (aref reports 0) ellipse:held-foot) (incf feet) (incf others)))))))))))
+    (assert (and (plusp others) (> (+ feet others) 800)) () "Beside a fold: ~D feet and ~D other answers." feet others)
+    (list feet others)))
+
 (defun held-known-tests (record)
   (held-cusp-tests record)
+  (held-fold-tests record)
   (let ((flat (doubles 0d0 0d0 5d0 2d0 1d0 0d0)) (point (doubles 6d0 3d0)))
     ;; From (6, 3) the ellipse has a least foot near 0.484 and a greatest near -3.024. From an angle on the least
     ;; foot's stretch the least foot is found, from either side; and from a whole number of turns on, that many on.
