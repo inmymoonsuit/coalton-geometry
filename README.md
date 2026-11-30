@@ -23,7 +23,7 @@ what each waits for.
 | `coalton-geometry/spline/basis` | The basis functions of a knot vector that are not zero at a parameter, and their derivatives to any order, into caller-owned arrays | [docs/spline-basis.md](docs/spline-basis.md) |
 | `coalton-geometry/spline/curve` | A point of a curve in any dimension and its derivatives with respect to the parameter, with the basis rows that are its derivatives with respect to the control points | [docs/spline-curve.md](docs/spline-curve.md) |
 | `coalton-geometry/spline/nearest` | For a batch of points, the parameter of the curve nearest to each, shown to be the nearest of the whole curve, with a report of an end, a tie or an answer that could not be shown | [docs/spline-nearest.md](docs/spline-nearest.md) |
-| `coalton-geometry/conic/ellipse` | For a batch of points, every foot of each on an ellipse: its angle with a bound on its error, its position and its distance, the nearest and the farthest marked, and a report of a tie or of feet that cannot be counted; and one foot followed from where it was, from an angle or along a segment of states; and the derivatives of a foot's angle | [docs/conic-ellipse.md](docs/conic-ellipse.md) |
+| `coalton-geometry/conic/ellipse` | For a batch of points, every foot of each on an ellipse: its angle with a bound on its error, its position and its distance, the nearest and the farthest marked, and a report of a tie or of feet that cannot be counted; and one foot followed from where it was, from an angle or along a segment of states; the derivatives of a foot's angle; and the radius of curvature and the unit tangent at an angle, with their derivatives | [docs/conic-ellipse.md](docs/conic-ellipse.md) |
 
 It is the sister of [coalton-linalg](https://github.com/inmymoonsuit/coalton-linalg),
 numerical linear algebra in Coalton, and is built to the same rules: contracts written
@@ -54,6 +54,7 @@ reference.
 | `tests/representation-subject.ct`, `tests/representation-callers.ct`, `tests/representation.lisp` | How a point can be stored, measured on the pinned compiler; [the design notes](docs/design.md) rest on it |
 | `tests/spline-foot-derivatives.lisp` | The derivatives of a foot against exact arithmetic and against the feet of nearby points |
 | `tests/conic-ellipse-derivatives.lisp` | The derivatives of a foot's angle, held to rational intervals and to the feet of moved ellipses and points |
+| `tests/conic-ellipse-shape.lisp` | The radius of curvature and the unit tangent, held to rational intervals, and their derivatives to exact differences |
 | `tests/conic-ellipse-held.lisp` | A foot followed, held to the equation in rational intervals and to the feet the first call finds |
 | `tests/conic-ellipse.lisp`, `tests/conic-ellipse-callers.ct` | The feet on an ellipse against an exact count of them and against the foot equation in rational intervals |
 | `tests/aliasing.lisp`, `tests/scale-sweep.lisp` | The two [rosters](docs/rosters.md), which every exported call answers |

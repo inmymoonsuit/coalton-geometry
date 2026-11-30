@@ -2,6 +2,15 @@
 
 Changes a caller can meet.
 
+## 0.8.0 — 2026-11-29
+
+New calls `curvature-radius!` and `tangent!` in `coalton-geometry/conic/ellipse`: the radius
+of curvature of an ellipse at an angle, and its unit tangent there in either sense, each
+with its derivatives in the two radii, the angle, the cosine and the sine. New status
+`EllipseBadSense`, which only `tangent!` returns.
+[The contract](docs/conic-ellipse.md#the-shape-at-an-angle) and
+[batch 8's record](docs/batch8.md) have the rest. Nothing that was there changed.
+
 ## 0.7.0 — 2026-11-29
 
 New call `foot-derivatives!` in `coalton-geometry/conic/ellipse`: the derivatives of a

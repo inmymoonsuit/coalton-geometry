@@ -15,7 +15,8 @@ derivatives of the nearest parameter are built in batch 4 ([its record](docs/bat
 wait for that consumer's review, as do [the feet of a point on an ellipse](docs/conic-ellipse.md),
 built in batch 5 ([its record](docs/batch5.md)), and a foot followed from where it was, in
 batch 6 ([its record](docs/batch6.md)), and the derivatives of a foot's angle, in batch 7
-([its record](docs/batch7.md)). Next are the ellipse's curvature and direction of leaving, the parabola and the ends of a spline, in the order the plan gives.
+([its record](docs/batch7.md)), and its radius of curvature and unit tangent at an angle, in
+batch 8 ([its record](docs/batch8.md)). Next are the parabola and the ends of a spline, in the order the plan gives.
 
 ## Before a first module
 

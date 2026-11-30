@@ -228,7 +228,20 @@ expected of each pair that can be one array. An entry of (key :exempt reason) ha
                           (make-array 8 :element-type 'double-float :initial-element 0d0) (indices 9)))
          (let ((search (ellipse:make-feet-search 44 600)))
            (lambda (a) (ec:derivatives-code search (first a) (second a) (third a) (fourth a) (fifth a) (sixth a))))
-         '(((3 4) :refused)))))
+         '(((3 4) :refused)))
+   ;; One angle: its six numbers are as many as the ellipse's.
+   (list "coalton-geometry/conic/ellipse:curvature-radius!"
+         (lambda () (list (doubles 0d0 0d0 5d0 2d0 0.8d0 0.6d0) (doubles 0.5d0)
+                          (make-array 6 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (ec:curvature-code (first a) (second a) (third a) (fourth a)))
+         '(((0 2) :refused)))
+   ;; One angle and its sense, which may be one array where the angle is 1 or -1: neither is written. No number of
+   ;; angles gives the tangents the length of an input.
+   (list "coalton-geometry/conic/ellipse:tangent!"
+         (lambda () (list (doubles 0d0 0d0 5d0 2d0 0.8d0 0.6d0) (doubles -1d0) (doubles -1d0)
+                          (make-array 12 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (ec:tangent-code (first a) (second a) (third a) (fourth a) (fifth a)))
+         '(((1 2) :same)))))
 
 (defun alias-missing (inventory keys)
   "Members of the inventory the roster does not name, and names in the roster that are not members."

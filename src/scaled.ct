@@ -10,6 +10,15 @@
   (define (finite? x)
     (inline (math:finite? x)))
 
+  (inline)
+  (declare length-of (F64 * F64 -> F64))
+  (define (length-of u v)
+    "The length of (u, v), with no square that could overflow or underflow. Not a number where both are zero."
+    (let q = (max (abs u) (abs v)))
+    (let un = (/ u q))
+    (let vn = (/ v q))
+    (* q (sqrt (+ (* un un) (* vn vn)))))
+
   ;; Only the overflow retries need a significand and a separate binary exponent.
   ;; DECODE-FLOAT and SCALE-FLOAT box on the supported SBCL. Read/write only
   ;; the eleven exponent bits; bring subnormals into range by an exact shift.

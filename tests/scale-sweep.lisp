@@ -224,9 +224,56 @@ refusal of the run."
             (sweep-out "x" (column 2) 1) (sweep-out "y" (column 3) 1) (sweep-out "distances" (column 4) 1)
             (sweep-out "finite bounds" (reduce #'max (column 1)) 0 :kind :within :bound 1d0)))))
 
+(defun sweep-columns (out width places)
+  (coerce (loop :for i :below (/ (length out) width) :append (loop :for j :in places :collect (aref out (+ (* width i) j))))
+          '(simple-array double-float (*))))
+
+(defun sweep-shape-radius (call a b c s places power other-places other-power)
+  "The radii of curvature at two angles, as two outputs: the numbers at PLACES of each angle's six, which move by the
+scale to POWER, and those at OTHER-PLACES."
+  (let* ((out (make-array 12 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9))
+         (status (funcall call (doubles 0d0 0d0 a b c s) (doubles 0.3d0 -1.9d0) out reports)))
+    (unless (eq status (coalton:coalton ellipse:EllipseSuccess))
+      (error "curvature-radius! returned ~A" status))
+    (unless (every #'zerop reports)
+      (error "curvature-radius! gave none: reports ~S" reports))
+    (list (sweep-out "the first numbers" (sweep-columns out 6 places) power)
+          (sweep-out "the others" (sweep-columns out 6 other-places) other-power))))
+
+(defun sweep-shape-tangent (call a b c s places power other-places other-power)
+  "The unit tangents at two angles, as sweep-shape-radius has the radii."
+  (let* ((out (make-array 24 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9))
+         (status (funcall call (doubles 0d0 0d0 a b c s) (doubles 0.3d0 -1.9d0) (doubles 1d0 -1d0) out reports)))
+    (unless (eq status (coalton:coalton ellipse:EllipseSuccess))
+      (error "tangent! returned ~A" status))
+    (unless (every #'zerop reports)
+      (error "tangent! gave none: reports ~S" reports))
+    (list (sweep-out "the first numbers" (sweep-columns out 12 places) power)
+          (sweep-out "the others" (sweep-columns out 12 other-places) other-power))))
+
 (defun sweep-roster ()
   "The entries."
   (append (list
+   ;; The radius of curvature is a length, and so are its derivatives in the angle and in the pair; its derivatives
+   ;; in the radii are of no dimension. With the pair scaled instead, every length moves with it, the derivatives in
+   ;; the radii among them, and those in the pair do not move.
+   (sweep-entry "the radius of curvature, the radii scaled"
+       (ellipse:curvature-radius!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k) (sweep-shape-radius #'ellipse:curvature-radius! (sweep-number 5d0 k) (sweep-number 2d0 k) 0.8775825618903728d0 0.479425538604203d0
+                                     '(0 3 4 5) 1 '(1 2) 0)))
+   (sweep-entry "the radius of curvature, the pair scaled"
+       (ellipse:curvature-radius!) 1d-13 '((-1020 -1020 :lost) (-1000 1020 :exact))
+     (lambda (k) (sweep-shape-radius #'ellipse:curvature-radius! 5d0 2d0 (sweep-number 1.2d0 k) (sweep-number 0.5d0 k) '(0 1 2 3) 1 '(4 5) 0)))
+   ;; A unit tangent has no dimension: it turns with a radius by the scale to the power -1, and with the angle and
+   ;; the pair not at all. With the pair scaled, it turns with the pair by the scale to the power -1.
+   (sweep-entry "the unit tangent, the radii scaled"
+       (ellipse:tangent!) 1d-13 '((-1020 1000 :exact) (1020 1020 :lost))
+     (lambda (k) (sweep-shape-tangent #'ellipse:tangent! (sweep-number 5d0 k) (sweep-number 2d0 k) 0.8775825618903728d0 0.479425538604203d0
+                                      '(0 1 6 7 8 9 10 11) 0 '(2 3 4 5) -1)))
+   (sweep-entry "the unit tangent, the pair scaled"
+       (ellipse:tangent!) 1d-13 '((-1020 1000 :exact) (1020 1020 :lost))
+     (lambda (k) (sweep-shape-tangent #'ellipse:tangent! 5d0 2d0 (sweep-number 1.2d0 k) (sweep-number 0.5d0 k) '(0 1 2 3 4 5 6 7) 0
+                                      '(8 9 10 11) -1)))
    ;; The angle does not move with the scale: its derivatives in a length move by the scale to the
    ;; power -1, and those in the cosine and the sine do not move.
    (sweep-entry "derivatives of a foot's angle, the radii and the points scaled"

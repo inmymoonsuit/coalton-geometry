@@ -1,9 +1,10 @@
 # The feet of a point on an ellipse
 
 **State: `make-feet-search` and `feet!` are built in batch 5, `held-foot!` and
-`follow-foot!` in batch 6, and `foot-derivatives!` in batch 7, all 2026-11-29.**
-[Batch 5's record](batch5.md), [batch 6's](batch6.md) and [batch 7's](batch7.md) have what
-was measured. The interface is the one settled with the
+`follow-foot!` in batch 6, `foot-derivatives!` in batch 7, and `curvature-radius!` and
+`tangent!` in batch 8, all 2026-11-29.**
+[Batch 5's record](batch5.md), [batch 6's](batch6.md), [batch 7's](batch7.md) and
+[batch 8's](batch8.md) have what was measured. The interface is the one settled with the
 first consumer, [at the end](#settled-with-the-first-consumer); the code waits for its
 review.
 
@@ -399,6 +400,114 @@ Outcomes are as for the calls above, without a tolerance or a kind. `out` or `bo
 is the other, the ellipse, the points or the angles is `EllipseOutputAliased`. Nothing is
 allocated: one evaluation of the equation and eight divisions a point.
 
+## The shape at an angle
+
+Two calls that look for nothing: each is a formula of the two radii, the pair and an angle,
+evaluated for a batch of angles. Neither takes a `FeetSearch`, and the centre, which is
+checked with the rest of the ellipse, has no part in either. Write `sin` and `cos` for
+those of the angle `θ`, and
+
+    g  =  a² sin² + b² cos²        k  =  c² + s²
+
+so that `√k √g` is the speed of `P(θ)` with the angle.
+
+### The radius of curvature
+
+`curvature-radius!(ellipse, angles, out, reports) -> EllipseStatus`
+
+`out` is six doubles an angle: the radius of curvature `ρ` of the ellipse at `P(θ)`, then
+its derivatives in the radius `a`, in the radius `b`, in the angle, in the cosine `c` and in
+the sine `s`.
+
+    ρ      =  √k g^(3/2) / (a b)
+    ∂ρ/∂a  =  √k √g (2 a² sin² - b² cos²) / (a² b)
+    ∂ρ/∂b  =  √k √g (2 b² cos² - a² sin²) / (a b²)
+    ∂ρ/∂θ  =  3 √k √g (a² - b²) sin cos / (a b)
+    ∂ρ/∂c  =  ρ c / k              ∂ρ/∂s  =  ρ s / k
+
+It is a radius, above zero, with no sign: the side the ellipse curves to is the left of
+[its tangent](#the-unit-tangent) in the sense the angle grows, where the pair is a rotation.
+`reports` is one number an angle:
+
+| | | |
+| --- | --- | --- |
+| 0 | `curvature-given` | The six numbers are written |
+| 1 | `curvature-not-held` | The radius, a derivative or a quantity on the way to one is too large to hold, or the radius too small. Nothing but the report is written |
+
+### The unit tangent
+
+`tangent!(ellipse, angles, senses, out, reports) -> EllipseStatus`
+
+`senses` is one double an angle, `1` or `-1`: the tangent in the sense in which the angle
+grows, or the other. Anything else is `EllipseBadSense`. `out` is twelve doubles an angle:
+the unit tangent `ŵ`, two numbers, then its derivative in `a`, in `b`, in the angle, in `c`
+and in `s`, two numbers each.
+
+    ŵ  =  sense × ( c t_x - s t_y,  s t_x + c t_y ) / √k        (t_x, t_y)  =  (-a sin, b cos) / √g
+
+A unit vector can only turn, so each derivative is the vector a quarter turn on from `ŵ`,
+`(-ŵ_y, ŵ_x)`, times the **rate** at which `ŵ` turns with that number:
+
+    with a:   b sin cos / g        with b:  -a sin cos / g        with θ:  a b / g
+    with c:  -s / k                with s:   c / k
+
+The rates do not depend on the sense. `reports` is one number an angle:
+
+| | | |
+| --- | --- | --- |
+| 0 | `tangent-given` | The twelve numbers are written |
+| 1 | `tangent-not-held` | A derivative or a quantity on the way to one is too large to hold. Nothing but the report is written |
+
+The derivative in the rotation as an angle is the caller's, as for
+[the derivatives of a foot's angle](#the-derivatives-of-a-foots-angle): `-s` times the one in
+`c` plus `c` times the one in `s`, which for the tangent is a turn at the rate one.
+
+### What is promised of the two
+
+**Where the two radii and the length of the pair are each between `2^-250` and `2^250`**,
+every number given is within its bound, and a number is refused only where it cannot be
+held:
+
+| | Within |
+| --- | --- |
+| `ρ`, and its derivatives in the angle, the cosine and the sine | `2^-47` of itself |
+| The derivative of `ρ` in `a` | `2^-46 ρ / a` |
+| The derivative of `ρ` in `b` | `2^-46 ρ / b` |
+| Each number of `ŵ` | `2^-47` |
+| Each number of a derivative of `ŵ` | `2^-46` of the rate it is a multiple of |
+
+and `2^-1060` besides, for a number that small. The derivatives in the radii are each a
+difference of two terms, `2 a² sin²` and `b² cos²` in the first, which cancel where the
+derivative passes through zero: their bounds are of the size of the terms, not of the
+difference.
+
+**Why.** Nothing is squared before it is scaled. The radii are divided by the greater of
+the two, `m`; the length of `(a sin, b cos) / m`, and the length of the pair, are each
+taken as their larger number times the root of one plus a square at most one. Every other
+step is a product or a quotient of numbers each of fewer than twenty roundings, and the
+whole is fewer than sixty-four, each of `2^-53` relatively: `2^-47`. The difference of the
+radii is taken before either is divided, so a near circle loses nothing. The sine and the
+cosine are the platform's, under [the one assumption](#the-one-assumption-about-the-platform).
+The angle is taken as the double it is.
+
+**Outside those sizes** a step can underflow where the answer itself would not, and what
+the calls then do is measured by [the scale sweep](rosters.md) and recorded in
+[batch 8's record](batch8.md), not promised.
+
+### Outcomes of the two
+
+| Status | When |
+| --- | --- |
+| `EllipseSuccess` | Every angle has its numbers or its report |
+| `EllipseBadSize` | The ellipse is not six numbers, or an output or the senses are not of the length the angles need |
+| `EllipseNonFinite` | A number of the ellipse or an angle is not finite |
+| `EllipseBadRadius`, `EllipseBadRotation` | As for every call here |
+| `EllipseBadSense` | A sense is neither `1` nor `-1` |
+
+Every status but the first writes nothing. The radii of curvature of one angle are six
+numbers, as an ellipse is: written over the ellipse they are `EllipseOutputAliased`. Nothing
+is allocated.
+
 ## Cost
 
 Not measured. In count: eight evaluations of `E` for the origin; one for each arc looked
@@ -436,6 +545,10 @@ Asked on 2026-11-29 and answered the same day:
    commit.
 3. **No order of the radii**, and a circle with its centre reported.
 4. **Batched**, with nothing allocated. The consumer mostly calls it with one point.
+8. **The radius of curvature and the tangent** are of the ellipse the six numbers describe,
+   so the length of the pair is in the radius, and both are differentiated in the cosine and
+   the sine as well as in what the consumer asked for: the radii and the angle. The tangent's
+   sense is the consumer's `turn`.
 7. **The derivatives** are in the cosine and the sine as two numbers, eight in all, the
    consumer applying its own chain rule for the rotation as an angle.
 6. **The two calls that follow a foot** were described by the consumer and agreed as built:

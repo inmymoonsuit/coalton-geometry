@@ -2,7 +2,8 @@
   (:use #:coalton #:coalton-prelude)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:ellipse #:coalton-geometry/conic/ellipse))
   (:export #:feet-code #:feet-loop #:held-code #:held-loop #:follow-code #:follow-loop
-           #:derivatives-code #:derivatives-loop))
+           #:derivatives-code #:derivatives-loop
+           #:curvature-code #:curvature-loop #:tangent-code #:tangent-loop))
 (cl:in-package #:coalton-geometry/tests/conic-ellipse-callers)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -18,7 +19,8 @@
       ((ellipse:EllipseNonFinite) 3)
       ((ellipse:EllipseBadRadius) 4)
       ((ellipse:EllipseBadRotation) 5)
-      ((ellipse:EllipseBadKind) 6)))
+      ((ellipse:EllipseBadKind) 6)
+      ((ellipse:EllipseBadSense) 7)))
 
   (declare feet-code (ellipse:FeetSearch * arr:LispArray F64 * arr:LispArray F64 * F64 * F64 * arr:LispArray F64
                       * arr:LispArray UFix -> UFix))
@@ -95,4 +97,35 @@
     "count calls of foot-derivatives!. The calls that do not succeed are counted into tally[0]."
     (for () :repeat count
       (unless (== (ellipse:foot-derivatives! search conic points angles out bounds reports) ellipse:EllipseSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare curvature-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (curvature-code conic angles out reports)
+    "The status of curvature-radius! as a number, or 108 for an output that is an input, and 199 for any other error."
+    (catch (status-code (ellipse:curvature-radius! conic angles out reports))
+      ((the ellipse:EllipseError problem)
+       (match problem
+         ((ellipse:EllipseOutputAliased _) 108)))
+      (_ 199)))
+
+  (declare curvature-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix
+                           * arr:LispArray UFix * UFix -> Void))
+  (define (curvature-loop conic angles out reports tally count)
+    "count calls of curvature-radius!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (ellipse:curvature-radius! conic angles out reports) ellipse:EllipseSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare tangent-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                         * arr:LispArray UFix -> UFix))
+  (define (tangent-code conic angles senses out reports)
+    "The status of tangent! as a number."
+    (status-code (ellipse:tangent! conic angles senses out reports)))
+
+  (declare tangent-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                         * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (tangent-loop conic angles senses out reports tally count)
+    "count calls of tangent!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (ellipse:tangent! conic angles senses out reports) ellipse:EllipseSuccess)
         (arr:set! tally 0 (+ (arr:aref tally 0) 1))))))

@@ -1,11 +1,11 @@
 (cl:defpackage #:coalton-geometry/conic/ellipse
   (:use #:coalton #:coalton-prelude)
-  (:import-from #:coalton-geometry/internal/scaled #:finite?)
+  (:import-from #:coalton-geometry/internal/scaled #:finite? #:length-of)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:math #:coalton/math))
   (:export #:FeetSearch #:make-feet-search
            #:EllipseError #:EllipseOutputAliased
            #:EllipseStatus #:EllipseSuccess #:EllipseBadSize #:EllipseBadTolerance #:EllipseNonFinite #:EllipseBadRadius
-           #:EllipseBadRotation #:EllipseBadKind
+           #:EllipseBadRotation #:EllipseBadKind #:EllipseBadSense
            #:kind-none #:kind-least #:kind-greatest #:foot-unknown
            #:report-nearest-tied #:report-farthest-tied #:report-arc-unresolved #:report-nearest-unknown
            #:report-farthest-unknown #:report-every-angle #:report-not-held
@@ -15,7 +15,11 @@
            #:follow-foot #:follow-not-certified #:follow-not-held
            #:follow-foot!
            #:derivative-given #:derivative-not-shown #:derivative-not-held
-           #:foot-derivatives!))
+           #:foot-derivatives!
+           #:curvature-given #:curvature-not-held
+           #:curvature-radius!
+           #:tangent-given #:tangent-not-held
+           #:tangent!))
 (cl:in-package #:coalton-geometry/conic/ellipse)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -46,7 +50,9 @@
     EllipseBadRotation
     "The cosine and the sine given for the rotation are both zero."
     EllipseBadKind
-    "A kind asked for is neither kind-least nor kind-greatest.")
+    "A kind asked for is neither kind-least nor kind-greatest."
+    EllipseBadSense
+    "A sense asked for is neither 1 nor -1.")
 
   (declare kind-none UFix)
   (define kind-none "No foot in this place." 0)
@@ -576,10 +582,9 @@
         (return False)))
     True)
 
-  (declare load-ellipse! (FeetStorage * arr:LispArray F64 -> EllipseStatus))
-  (define (load-ellipse! store ellipse)
-    "The six numbers of an ellipse into their slots, or the status that refuses them."
-    (let num = (.num store))
+  (declare ellipse-status (arr:LispArray F64 -> EllipseStatus))
+  (define (ellipse-status ellipse)
+    "EllipseSuccess for six numbers that are an ellipse, or the status that refuses them."
     (for ((k 0 (+ k 1))) :while (< k 6)
       (unless (finite? (arr:aref ellipse k))
         (return EllipseNonFinite)))
@@ -591,6 +596,19 @@
     (let sinr = (arr:aref ellipse 5))
     (when (and (zero? cosr) (zero? sinr))
       (return EllipseBadRotation))
+    EllipseSuccess)
+
+  (declare load-ellipse! (FeetStorage * arr:LispArray F64 -> EllipseStatus))
+  (define (load-ellipse! store ellipse)
+    "The six numbers of an ellipse into their slots, or the status that refuses them."
+    (let num = (.num store))
+    (let status = (ellipse-status ellipse))
+    (unless (== status EllipseSuccess)
+      (return status))
+    (let a = (arr:aref ellipse 2))
+    (let b = (arr:aref ellipse 3))
+    (let cosr = (arr:aref ellipse 4))
+    (let sinr = (arr:aref ellipse 5))
     (arr:set! num n-cx (arr:aref ellipse 0))
     (arr:set! num n-cy (arr:aref ellipse 1))
     (arr:set! num n-ra a)
@@ -1128,4 +1146,153 @@
       (return loaded))
     (for ((i 0 (+ i 1))) :while (< i count)
       (one-angle-derivative! store points angles i out bounds reports))
+    EllipseSuccess)
+
+  ;; ---- The shape of the ellipse at an angle: its radius of curvature and its tangent ---------
+
+  (declare curvature-given UFix)
+  (define curvature-given "The radius of curvature and its five derivatives are written." 0)
+  (declare curvature-not-held UFix)
+  (define curvature-not-held "The radius, a derivative or a quantity on the way to one is too large or too small to hold." 1)
+  (declare tangent-given UFix)
+  (define tangent-given "The unit tangent and its five derivatives are written." 0)
+  (declare tangent-not-held UFix)
+  (define tangent-not-held "A derivative or a quantity on the way to one is too large or too small to hold." 1)
+
+  (declare no-shape! (UFix * UFix * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (no-shape! i width report out reports)
+    (for ((k 0 (+ k 1))) :while (< k width)
+      (arr:set! out (+ (* width i) k) math:nan))
+    (arr:set! reports i report))
+
+  (declare one-curvature! (arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (one-curvature! ellipse angles i out reports)
+    "The radius of curvature at the angle numbered i, and its derivatives. With m the greater radius, the radii are taken as parts of it, and h is the length of (a sin, b cos) in those parts: the radius is k^(1/2) m h^3 over the product of the parts."
+    (let a = (arr:aref ellipse 2))
+    (let b = (arr:aref ellipse 3))
+    (let c = (arr:aref ellipse 4))
+    (let s = (arr:aref ellipse 5))
+    (let m = (max a b))
+    (let a-part = (/ a m))
+    (let b-part = (/ b m))
+    (let least = (min a-part b-part))
+    (let angle = (arr:aref angles i))
+    (let sine = (sin angle))
+    (let cosine = (cos angle))
+    (let h = (length-of (* a-part sine) (* b-part cosine)))
+    (let root-k = (length-of c s))
+    ;; The radius over the pair's length. Each factor is in range wherever the radius itself is.
+    (let core = (* (* (/ h least) h) (* h m)))
+    (let b-over-a = (* (/ b a) cosine))
+    (let a-over-b = (* (/ a b) sine))
+    (let base = (* 6 i))
+    (arr:set! out base (* core root-k))
+    ;; In the radii: k^(1/2) g^(1/2) (2 a^2 sin^2 - b^2 cos^2) / (a^2 b), and the same with the radii exchanged.
+    (arr:set! out (+ base 1) (* (* (/ h b-part) (- (* 2.0d0 (* sine sine)) (* b-over-a b-over-a))) root-k))
+    (arr:set! out (+ base 2) (* (* (/ h a-part) (- (* 2.0d0 (* cosine cosine)) (* a-over-b a-over-b))) root-k))
+    ;; In the angle: 3 k^(1/2) g^(1/2) (a^2 - b^2) sin cos / (a b).
+    (arr:set! out (+ base 3)
+              (* (* (* (* 3.0d0 (* (/ h least) (* (/ (- a b) m) (+ a-part b-part)))) (* sine cosine)) m) root-k))
+    ;; In the cosine and the sine: the radius times each over k.
+    (arr:set! out (+ base 4) (* core (/ c root-k)))
+    (arr:set! out (+ base 5) (* core (/ s root-k)))
+    (for ((j 0 (+ j 1))) :while (< j 6)
+      (unless (finite? (arr:aref out (+ base j)))
+        (return (no-shape! i 6 curvature-not-held out reports))))
+    ;; A radius that has underflowed to nothing is no radius.
+    (unless (> (arr:aref out base) 0.0d0)
+      (return (no-shape! i 6 curvature-not-held out reports)))
+    (arr:set! reports i curvature-given))
+
+  (declare curvature-radius! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> EllipseStatus))
+  (define (curvature-radius! ellipse angles out reports)
+    "For each angle of the ellipse: into out, six doubles an angle, the radius of curvature there and its derivatives with respect to the radius along the first axis, the radius along the second, the angle, the cosine and the sine; and into reports whether they are given. The centre has no part in them. Any status but EllipseSuccess writes nothing. See docs/conic-ellipse.md."
+    (when (unsafe-pointer-eq? out ellipse)
+      (throw (EllipseOutputAliased "The radius of curvature is written over the ellipse.")))
+    (let count = (arr:length angles))
+    (unless (and (== (arr:length ellipse) 6)
+                 (== (arr:length out) (* 6 count))
+                 (== (arr:length reports) count))
+      (return EllipseBadSize))
+    (unless (all-finite? angles)
+      (return EllipseNonFinite))
+    (let status = (ellipse-status ellipse))
+    (unless (== status EllipseSuccess)
+      (return status))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (one-curvature! ellipse angles i out reports))
+    EllipseSuccess)
+
+  (inline)
+  (declare turned! (arr:LispArray F64 * UFix * F64 * F64 * F64 -> Void))
+  (define (turned! out place wx wy rate)
+    "The derivative of a unit vector that turns at the rate given: the vector a quarter turn on, times the rate."
+    (arr:set! out place (negate (* wy rate)))
+    (arr:set! out (+ place 1) (* wx rate)))
+
+  (declare one-tangent! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64
+                         * arr:LispArray UFix -> Void))
+  (define (one-tangent! ellipse angles senses i out reports)
+    "The unit tangent at the angle numbered i in the sense given, and its derivatives. The tangent before the pair is (-a sin, b cos) over its length; the pair turns it; and a unit vector's derivative is the vector a quarter turn on times the rate at which it turns."
+    (let a = (arr:aref ellipse 2))
+    (let b = (arr:aref ellipse 3))
+    (let c = (arr:aref ellipse 4))
+    (let s = (arr:aref ellipse 5))
+    (let m = (max a b))
+    (let a-part = (/ a m))
+    (let b-part = (/ b m))
+    (let least = (min a-part b-part))
+    (let angle = (arr:aref angles i))
+    (let sine = (sin angle))
+    (let cosine = (cos angle))
+    (let u = (* a-part sine))
+    (let v = (* b-part cosine))
+    (let h = (length-of u v))
+    (let tx = (negate (/ u h)))
+    (let ty = (/ v h))
+    (let root-k = (length-of c s))
+    (let c-unit = (/ c root-k))
+    (let s-unit = (/ s root-k))
+    (let sense = (arr:aref senses i))
+    (let wx = (* sense (- (* c-unit tx) (* s-unit ty))))
+    (let wy = (* sense (+ (* s-unit tx) (* c-unit ty))))
+    ;; The length of the tangent before the pair, in the caller's own units.
+    (let size = (* h m))
+    (let base = (* 12 i))
+    (arr:set! out base wx)
+    (arr:set! out (+ base 1) wy)
+    ;; The rates of turning: b sin cos / g, -a sin cos / g, a b / g, -s / k and c / k, with g = a^2 sin^2 + b^2 cos^2.
+    (turned! out (+ base 2) wx wy (* ty (/ sine size)))
+    (turned! out (+ base 4) wx wy (* tx (/ cosine size)))
+    (turned! out (+ base 6) wx wy (/ (/ least h) h))
+    (turned! out (+ base 8) wx wy (negate (/ s-unit root-k)))
+    (turned! out (+ base 10) wx wy (/ c-unit root-k))
+    (for ((j 0 (+ j 1))) :while (< j 12)
+      (unless (finite? (arr:aref out (+ base j)))
+        (return (no-shape! i 12 tangent-not-held out reports))))
+    ;; A pair too long for its length to be held would be turned into no direction at all, and every number finite.
+    (unless (finite? root-k)
+      (return (no-shape! i 12 tangent-not-held out reports)))
+    (arr:set! reports i tangent-given))
+
+  (declare tangent! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix
+                     -> EllipseStatus))
+  (define (tangent! ellipse angles senses out reports)
+    "For each angle of the ellipse and a sense, 1 for the way the angle grows and -1 for the other: into out, twelve doubles an angle, the unit tangent there in that sense and its derivatives, two numbers each, with respect to the radius along the first axis, the radius along the second, the angle, the cosine and the sine; and into reports whether they are given. The centre has no part in them. Any status but EllipseSuccess writes nothing. See docs/conic-ellipse.md."
+    (let count = (arr:length angles))
+    (unless (and (== (arr:length ellipse) 6)
+                 (== (arr:length senses) count)
+                 (== (arr:length out) (* 12 count))
+                 (== (arr:length reports) count))
+      (return EllipseBadSize))
+    (unless (all-finite? angles)
+      (return EllipseNonFinite))
+    (let status = (ellipse-status ellipse))
+    (unless (== status EllipseSuccess)
+      (return status))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (unless (or (== (arr:aref senses i) 1.0d0) (== (arr:aref senses i) -1.0d0))
+        (return EllipseBadSense)))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (one-tangent! ellipse angles senses i out reports))
     EllipseSuccess))
