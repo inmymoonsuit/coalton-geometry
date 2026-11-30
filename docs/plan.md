@@ -40,7 +40,8 @@ need, adjusted so that nothing is built before what it stands on.
 | 11, built | `rotation` | The exponential and the logarithm between rotation vectors and unit quaternions, composition, and a rotation applied to a vector. [Contract](rotation.md#batch-11-the-exponential-the-logarithm-composition-and-action) | nothing |
 | 12, built | `rotation` | The right and left Jacobians of the exponential and their inverses. [Scope](rotation.md#batch-12-the-jacobians) | 11 |
 | 13, built | `rotation` | The angle of a rotation about an axis, followed across whole turns. [Scope](rotation.md#batch-13-an-angle-followed-about-an-axis) | 11 |
-| later | `measure` | Distances and angles between points, lines, planes and axes, with derivatives named where they do not exist | nothing |
+| 14 | `measure` | Distances between points, lines and planes, with feet, nearest points and gradients. [Scope and contract](measure.md#batch-14-distances) | nothing |
+| 15 | `measure` | Angles between directions, and about an axis, signed and followed, with gradients named where they do not exist. [Scope and contract](measure.md#batch-15-angles) | 14 |
 | later | `surface` | Nearest points on a plane, a cylinder, a cone, a sphere and a curve of space | 3 |
 
 **The order from batch 4 on is the first consumer's**, given on 2026-11-29 as the seven
