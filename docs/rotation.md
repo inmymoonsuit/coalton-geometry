@@ -2,7 +2,7 @@
 
 **State: batch 11 is built, 2026-11-30**, and [its record](batch11.md) has what was
 measured. It has been reviewed: [the review](review11.md) is kept as its reviewer wrote it,
-and [the answers](batch11a.md) say what each finding changed, here and in the code. Batch 12 is built too, and [its record](batch12.md) has what was measured; batch 13 is scope only. The module is general-purpose:
+and [the answers](batch11a.md) say what each finding changed, here and in the code. Batch 12 is built too, and [its record](batch12.md) has what was measured; batch 13 has its contract and is not built. The module is general-purpose:
 it is written to the mathematics, not to one consumer's needs, and it is reviewed batch by
 batch by a reader who is given the contract and the commit and writes tests of their own.
 
@@ -21,7 +21,7 @@ body turns past a half turn. This module is those, on unit quaternions.
 | --- | --- | --- |
 | 11 | The exponential, from a rotation vector to a unit quaternion; the logarithm, back; the composition of two; a rotation applied to a vector | Built. [The contract below](#batch-11-the-exponential-the-logarithm-composition-and-action) |
 | 12 | The right and left Jacobians of the exponential, their inverses, which are the Jacobians of the logarithm, and the matrix of a rotation | Built. [Its contract](#batch-12-the-jacobians) |
-| 13 | The angle of a rotation about a given axis, followed continuously across whole turns | Scope only: [what it will hold](#batch-13-an-angle-followed-about-an-axis) |
+| 13 | The angle of a rotation about a given axis, followed continuously across whole turns | [Its contract](#batch-13-an-angle-followed-about-an-axis); not built |
 
 **Not in scope:** rotation matrices as a stored form, Euler angles, rigid motions (a
 rotation with a translation), interpolation between rotations, and rotations of the
@@ -361,13 +361,84 @@ angle at which each hands over is derived above, not taken from either paper.
 
 ## Batch 13: an angle followed about an axis
 
-*Scope only.*
+*Contract, 2026-11-30; not built.* One call, with the statuses and the rules of
+[batch 11](#batch-11-the-exponential-the-logarithm-composition-and-action).
 
-A hinge turns about an axis, and the angle a solver wants is one that reaches `3π` after a
-turn and a half, not `-π`. Given a rotation, a unit axis and the angle held before, the
-call returns the angle of the rotation's part about that axis nearest the one held, and
-reports where the rotation has no part about that axis to speak of: where it turns the
-axis itself over, by a half turn about a line across it.
+A hinge turns about an axis, and the angle a solver wants of it is one that reaches `3π`
+after a turn and a half, not `-π`. A rotation's logarithm cannot give that: it is at most a
+half turn, and it is about the rotation's own axis, not the hinge's.
+
+### The part of a rotation about an axis
+
+Every rotation `q` is, in one way, a rotation about a given unit axis `â` followed by a
+rotation about an axis across `â`: `q = s t`, with `t` the **twist**, about `â`, and `s`
+the **swing**. With `q = (w, u)` and `p = u · â`:
+
+    t  =  (w, p â) / √(w² + p²)        the twist's angle  φ  =  2 atan2(p, w)
+
+The swing turns `â` itself, through an angle `σ` with `cos(σ / 2) = √(w² + p²) / |q|`.
+Where the rotation is about `â` alone there is no swing and `cos(σ / 2)` is one. **Where
+it turns `â` right over**, by a half turn about a line across it, `w` and `p` are both
+nothing: every angle about `â` is as good as any other, and the rotation has no twist to
+speak of.
+
+### The call
+
+`twist!(quaternions, axes, held, out, reports) -> RotationStatus`
+
+For each quaternion, an axis of three doubles and an angle held before: `out` is two
+doubles, **the angle of the twist that is nearest the angle held**, which is `φ` and a
+whole number of turns, and `cos(σ / 2)`, which says how much of the rotation is about the
+axis.
+
+- **The quaternion need not be of length one, nor the axis.** Both are taken as
+  directions: each is divided by its largest number before anything else, and the axis by
+  its length.
+- **A quaternion and its negative give one answer.** Negating both `w` and `p` moves
+  `atan2(p, w)` by a half turn and `φ` by a whole one, and the angle nearest the one held
+  is the same.
+- **Followed, not wrapped.** The angle written is within a half turn of the angle held,
+  whatever that is. A caller that gives back each answer as the next call's `held` gets an
+  angle that is continuous as the hinge turns, through any number of turns. Where the
+  angle held is exactly a half turn from two candidates, either may be written.
+
+`reports` is one number a rotation:
+
+| | | |
+| --- | --- | --- |
+| 0 | `rotation-given` | The two numbers are written |
+| 3 | `rotation-no-rotation` | Every number of the quaternion is zero. The two places are written as not numbers |
+| 5 | `rotation-no-twist` | `cos(σ / 2)` is no more than `2^-26`: the rotation turns the axis over, or as near it as leaves the twist's angle fewer than half its places. The two places are written as not numbers |
+| 6 | `rotation-no-axis` | Every number of the axis is zero. The two places are written as not numbers |
+| 1 | `rotation-not-held` | The angle nearest the one held is too large to hold, which needs an angle held near the top of the format |
+
+**Promised.** With `c = cos(σ / 2)` as written: `c` is within `2^-50` of exact, and the
+angle within `2^-49 / c`, and `2^-51` of itself besides. The first is the twist's own
+conditioning, the angle of a vector `(w, p)` of length `c |q|` known to `2^-51 |q|` in
+each number; the second is the whole turns added, each the double nearest `2π`, and the
+rounding of the sum.
+
+### How it will be checked
+
+- **Exact references.** `p`, `c` and the twist's quaternion in rational intervals; the
+  angle by the exponential, as the logarithm is: an angle is the twist's where its exact
+  half-angle's cosine and sine are along `(w, p)`.
+- **The meaning.** A rotation built as a swing after a twist of a known angle, in exact
+  arithmetic, gives that angle back, for swings from none to almost a half turn.
+- **Followed.** A hinge turned through ten turns each way in steps below a half turn, each
+  answer given back as the next `held`, arrives at the angle it was turned through. From
+  an angle held many turns off, the answer is within a half turn of it.
+- **The edges.** No swing; a swing a hair short of a half turn, on both sides of `2^-26`;
+  the axis among the smallest numbers and the largest; a quaternion and its negative; a
+  twist of exactly a half turn; an angle held of `10^15`.
+- **The two rosters, planted defects, allocation**, as for every batch.
+
+### What it does not do
+
+- **The derivative of the twist's angle** in the rotation, which a solver's Jacobian
+  wants. It is a row of three numbers and a later batch's.
+- **The swing itself**, as a quaternion. It is `q` composed with the twist's conjugate,
+  which `compose!` gives once the twist is made by `exp!` from `φ â`.
 
 ## Where the method is read
 
