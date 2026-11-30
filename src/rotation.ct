@@ -35,7 +35,7 @@
   (declare rotation-not-held UFix)
   (define rotation-not-held "A number on the way to the answer is too large to hold. The answer's numbers are written as not numbers." 1)
   (declare rotation-half-turn UFix)
-  (define rotation-half-turn "From log!: the rotation is a half turn or within the arithmetic's reach of one, where a vector and its negative are one rotation. The vector is written." 2)
+  (define rotation-half-turn "The rotation is a half turn or within the arithmetic's reach of one: the scalar part of its quaternion is nothing beside its largest number. There a quaternion and its negative, and a rotation vector and its negative, are one rotation, and which of the two is written rests on the sign of a number that is noise. The answer is written." 2)
   (declare rotation-no-rotation UFix)
   (define rotation-no-rotation "From log! and normalize!: every number of the quaternion is zero. The answer's numbers are written as not numbers." 3)
 
@@ -94,11 +94,12 @@
     (let scalar = (cos half))
     ;; The one of the two with a scalar part not below zero.
     (let sign = (if (< scalar 0.0d0) -1.0d0 1.0d0))
-    (arr:set! out base (* sign scalar))
+    (arr:set! out base (abs scalar))
     (arr:set! out (+ base 1) (* sign (* factor x)))
     (arr:set! out (+ base 2) (* sign (* factor y)))
     (arr:set! out (+ base 3) (* sign (* factor z)))
-    (arr:set! reports i rotation-given))
+    ;; The scalar part is known to within 2^-50 (1 + angle). Within that of nothing its sign is noise.
+    (arr:set! reports i (if (<= (abs scalar) (* half-turn-reach (+ 1.0d0 angle))) rotation-half-turn rotation-given)))
 
   (declare exp! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> RotationStatus))
   (define (exp! vectors out reports)
@@ -132,13 +133,16 @@
     (let x = (/ (* sign x0) most))
     (let y = (/ (* sign y0) most))
     (let z = (/ (* sign z0) most))
-    (let length = (root-of-squares3 x y z))
     (let base = (* 3 i))
-    (when (zero? length)
+    ;; The vector part's length is its own largest number times the length of the rest in units of that: taken
+    ;; from the squares of the three as they stand, one far smaller than the scalar part would be squared away.
+    (let within = (largest3 x y z))
+    (when (zero? within)
       (arr:set! out base 0.0d0)
       (arr:set! out (+ base 1) 0.0d0)
       (arr:set! out (+ base 2) 0.0d0)
       (return (arr:set! reports i rotation-given)))
+    (let length = (* within (root-of-squares3 (/ x within) (/ y within) (/ z within))))
     ;; Twice the angle whose tangent is length / w, from the arctangent of whichever ratio is at most one.
     (let angle = (* 2.0d0 (if (>= w length)
                               (atan (/ length w))
@@ -151,7 +155,7 @@
 
   (declare log! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> RotationStatus))
   (define (log! quaternions out reports)
-    "For each quaternion, four doubles with the scalar part first, of any length but nothing: into out, three doubles, the rotation vector of the rotation it stands for, of length at most a half turn; and into reports whether it is given, and whether it is a half turn's. Any status but RotationSuccess writes nothing. See docs/rotation.md."
+    "For each quaternion, four doubles with the scalar part first, of any length but nothing: into out, three doubles, the rotation vector of the rotation it stands for, of length a half turn at most, to its rounding; and into reports whether it is given, and whether it is a half turn's. Any status but RotationSuccess writes nothing. See docs/rotation.md."
     (let (values count remainder) = (math:divMod (arr:length quaternions) 4))
     (unless (and (zero? remainder)
                  (== (arr:length out) (* 3 count))
@@ -172,11 +176,13 @@
       (return (blank! i 4 rotation-not-held out reports)))
     (let sign = (if (< w 0.0d0) -1.0d0 1.0d0))
     (let base = (* 4 i))
-    (arr:set! out base (* sign w))
+    (arr:set! out base (abs w))
     (arr:set! out (+ base 1) (* sign x))
     (arr:set! out (+ base 2) (* sign y))
     (arr:set! out (+ base 3) (* sign z))
-    (arr:set! reports i rotation-given))
+    (arr:set! reports i (if (and (<= (abs w) (* half-turn-reach (largest3 x y z))) (> (largest3 x y z) 0.0d0))
+                            rotation-half-turn
+                            rotation-given)))
 
   (declare compose! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> RotationStatus))
   (define (compose! a b out reports)
@@ -227,10 +233,13 @@
       (if (zero? most)
           (blank! i 4 rotation-no-rotation out reports)
           (progn
-            (let w = (/ w0 most))
-            (let x = (/ x0 most))
-            (let y = (/ y0 most))
-            (let z = (/ z0 most))
+            ;; The one of the two with a scalar part not below zero, by the sign of the scalar part as given: once
+            ;; it is divided, one far smaller than the rest is nothing, and has no sign to take.
+            (let sign = (if (< w0 0.0d0) -1.0d0 1.0d0))
+            (let w = (/ (* sign w0) most))
+            (let x = (/ (* sign x0) most))
+            (let y = (/ (* sign y0) most))
+            (let z = (/ (* sign z0) most))
             (let length = (sqrt (+ (* w w) (+ (+ (* x x) (* y y)) (* z z)))))
             (write-quaternion! i (/ w length) (/ x length) (/ y length) (/ z length) out reports))))
     RotationSuccess)
@@ -258,18 +267,23 @@
       (let x = (arr:aref vectors (* 3 i)))
       (let y = (arr:aref vectors (+ (* 3 i) 1)))
       (let z = (arr:aref vectors (+ (* 3 i) 2)))
+      ;; The doubling in the formula can pass the top of the format where the vector turned does not. So a vector
+      ;; with a number above 2^1000 is turned at 2^-4 of its size, which is exact, and brought back, which is exact
+      ;; unless the answer itself cannot be held.
+      (let large = (> (largest3 x y z) #.(cl:scale-float 1d0 1000)))
+      (let down = (if large #.(cl:scale-float 1d0 -4) 1.0d0))
+      (let up = (if large 16.0d0 1.0d0))
+      (let xs = (* down x))
+      (let ys = (* down y))
+      (let zs = (* down z))
       ;; t = u cross x, and then u cross t.
-      (let tx = (- (* uy z) (* uz y)))
-      (let ty = (- (* uz x) (* ux z)))
-      (let tz = (- (* ux y) (* uy x)))
-      (let rx = (+ x (* 2.0d0 (+ (* w tx) (- (* uy tz) (* uz ty))))))
-      (let ry = (+ y (* 2.0d0 (+ (* w ty) (- (* uz tx) (* ux tz))))))
-      (let rz = (+ z (* 2.0d0 (+ (* w tz) (- (* ux ty) (* uy tx))))))
-      (if (and (finite? rx) (and (finite? ry) (finite? rz)))
-          (progn
-            (arr:set! out (* 3 i) rx)
-            (arr:set! out (+ (* 3 i) 1) ry)
-            (arr:set! out (+ (* 3 i) 2) rz)
-            (arr:set! reports i rotation-given))
+      (let tx = (- (* uy zs) (* uz ys)))
+      (let ty = (- (* uz xs) (* ux zs)))
+      (let tz = (- (* ux ys) (* uy xs)))
+      (arr:set! out (* 3 i) (* up (+ xs (* 2.0d0 (+ (* w tx) (- (* uy tz) (* uz ty)))))))
+      (arr:set! out (+ (* 3 i) 1) (* up (+ ys (* 2.0d0 (+ (* w ty) (- (* uz tx) (* ux tz)))))))
+      (arr:set! out (+ (* 3 i) 2) (* up (+ zs (* 2.0d0 (+ (* w tz) (- (* ux ty) (* uy tx)))))))
+      (if (and (finite? (arr:aref out (* 3 i))) (and (finite? (arr:aref out (+ (* 3 i) 1))) (finite? (arr:aref out (+ (* 3 i) 2)))))
+          (arr:set! reports i rotation-given)
           (blank! i 3 rotation-not-held out reports)))
     RotationSuccess))

@@ -2,6 +2,21 @@
 
 Changes a caller can meet.
 
+## 0.11.2 — 2026-11-30
+
+Rotations, after their review. [The review](docs/review11.md) is kept as written, and
+[the answers](docs/batch11a.md) say what each finding changed.
+
+- `exp!`, `compose!` and `normalize!` report `rotation-half-turn`, as `log!` did, where the
+  scalar part is within the arithmetic's reach of nothing; there the quaternion written may
+  be either of the two that are the rotation. **A caller that took report 0 to be the only
+  success must now take 2 as well.**
+- `normalize!` takes its sign from the scalar part as given. `log!` no longer writes zero
+  for a rotation below `3 × 10^-162` radians. `rotate!` turns a vector at the top of the
+  format. A scalar part is never written as minus zero.
+- The bound of `compose!` is `2^-50 |a| |b|`, twice what was stated, and three bounds have
+  a term for numbers too small to be normal.
+
 ## 0.11.1 — 2026-11-30
 
 Fixes, after the first consumer's reviews of 0.6.0 to 0.10.0. [The record](docs/fixes1.md)

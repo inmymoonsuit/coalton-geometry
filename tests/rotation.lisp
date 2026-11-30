@@ -74,6 +74,17 @@ intervals with no sign chosen, and an upper bound of the angle."
     (when (plusp bound)
       (setf (rotation-record-ratio record) (max (rotation-record-ratio record) (/ off bound))))))
 
+(defun half-turn-reported (label i report scalar reach record)
+  "Whether the report is a half turn's. It may be one only where the exact scalar part is within REACH of nothing, and
+then the quaternion written may be either of the two: every number is held up to the sign of the whole."
+  (assert (or (= report rotation:rotation-given) (= report rotation:rotation-half-turn)) () "~A, ~D: report ~D." label i report)
+  (when (= report rotation:rotation-half-turn)
+    (assert (<= (iv-most scalar) reach) ()
+            "~A, ~D: reported as a half turn, and its scalar part is ~E, beyond the reach of ~E." label i
+            (float (iv-most scalar) 1d0) (float reach 1d0))
+    (incf (rotation-record-half-turns record)))
+  (= report rotation:rotation-half-turn))
+
 (defun rationals-of (array from count)
   (loop :for k :from from :below (+ from count) :collect (rational (aref array k))))
 
@@ -108,16 +119,17 @@ intervals with no sign chosen, and an upper bound of the angle."
 is held as closely as a large one."
   (multiple-value-bind (out reports) (exp-run vectors)
     (dotimes (i (/ (length vectors) 3))
-      (assert (= (aref reports i) rotation:rotation-given) () "~A, vector ~D: report ~D." label i (aref reports i))
       (incf (rotation-record-answers record))
       (multiple-value-bind (exact angle) (exact-exp (rationals-of vectors (* 3 i) 3))
         (let* ((sign (iv-sign (first exact))) (scalar-bound (* (expt 2 -50) (+ 1 angle)))
-               (vector-bound (+ (expt 2 -1074) (* scalar-bound (min 1 angle)))))
-          (assert (>= (aref out (* 4 i)) 0d0) () "~A, vector ~D: a scalar part below zero." label i)
+               (vector-bound (+ (expt 2 -1074) (* scalar-bound (min 1 angle))))
+               (half-turn (half-turn-reported label i (aref reports i) (first exact) (* 2 scalar-bound) record)))
+          (assert (and (>= (aref out (* 4 i)) 0d0) (plusp (float-sign (aref out (* 4 i))))) ()
+                  "~A, vector ~D: a scalar part below zero, or minus zero." label i)
           (loop :for interval :in exact :for j :from 0
                 :do (rotation-hold label (format nil "vector ~D, number ~D of its quaternion" i j) (aref out (+ (* 4 i) j))
                                    (if (minusp sign) (iv-neg interval) interval) (if (zerop j) scalar-bound vector-bound) record
-                                   :either-sign (and (zerop sign) (plusp j)))))))
+                                   :either-sign half-turn)))))
     out))
 
 (defun log-check (label quaternions record)
@@ -162,32 +174,38 @@ over its length, to within 2^-49 over pi, which holds the vector to within 2^-49
                    (max (rotation-record-ratio record) (rational (sqrt (float (/ squared (* bound bound)) 1d0))))))))))
     (values out reports)))
 
-(defun signed-hold (label i exact out width bound record)
-  "A quaternion written against its exact numbers, with the sign that makes its scalar part not below zero."
-  (let ((sign (cond ((plusp (iv-sign (first exact))) 1) ((minusp (iv-sign (first exact))) -1) (t 0))))
-    (assert (>= (aref out (* width i)) 0d0) () "~A, ~D: a scalar part below zero." label i)
+(defun signed-hold (label i exact out width bound record &key either-sign given-sign)
+  "A quaternion written against its exact numbers, with the sign that makes its scalar part not below zero: the sign
+of the exact scalar part, or GIVEN-SIGN where the call takes it from its input; either, at a half turn reported."
+  (let ((sign (or given-sign (cond ((plusp (iv-sign (first exact))) 1) ((minusp (iv-sign (first exact))) -1) (t 0)))))
+    (assert (and (>= (aref out (* width i)) 0d0) (plusp (float-sign (aref out (* width i))))) ()
+            "~A, ~D: a scalar part below zero, or minus zero." label i)
     (loop :for interval :in exact :for j :from 0
           :do (rotation-hold label (format nil "~D, number ~D" i j) (aref out (+ (* width i) j))
                              (if (minusp sign) (iv-neg interval) interval) bound record
-                             :either-sign (and (zerop sign) (plusp j))))))
+                             :either-sign (or either-sign (and (zerop sign) (plusp j)))))))
 
 (defun compose-check (label a b record)
   (multiple-value-bind (out reports) (compose-run a b)
     (dotimes (i (/ (length a) 4))
-      (assert (= (aref reports i) rotation:rotation-given))
       (incf (rotation-record-answers record))
-      (let* ((first (rationals-of a (* 4 i) 4)) (second (rationals-of b (* 4 i) 4)))
-        (signed-hold label i (mapcar #'iv (exact-product first second)) out 4
-                     (+ (expt 2 -1060) (* (expt 2 -51) (cdr (iv-length first)) (cdr (iv-length second)))) record)))
-    out))
+      (let* ((first (rationals-of a (* 4 i) 4)) (second (rationals-of b (* 4 i) 4)) (exact (mapcar #'iv (exact-product first second)))
+             (bound (+ (expt 2 -1073) (* (expt 2 -50) (cdr (iv-length first)) (cdr (iv-length second)))))
+             (most (reduce #'max (rest exact) :key #'iv-most)))
+        ;; A half turn's report is of a scalar part within 2^-50 of the largest of the others, to their rounding.
+        (signed-hold label i exact out 4 bound record
+                     :either-sign (half-turn-reported label i (aref reports i) (first exact) (+ bound (* (expt 2 -49) most)) record))))
+    (values out reports)))
 
 (defun normalize-check (label quaternions record)
   (multiple-value-bind (out reports) (normalize-run quaternions)
     (dotimes (i (/ (length quaternions) 4))
-      (assert (= (aref reports i) rotation:rotation-given))
       (incf (rotation-record-answers record))
-      (signed-hold label i (exact-unit (rationals-of quaternions (* 4 i) 4)) out 4 (expt 2 -51) record))
-    out))
+      (let* ((given (rationals-of quaternions (* 4 i) 4)) (exact (exact-unit given)))
+        (half-turn-reported label i (aref reports i) (first exact) (expt 2 -49) record)
+        ;; The sign is the given scalar part's own, however small it is beside the rest.
+        (signed-hold label i exact out 4 (+ (expt 2 -1074) (expt 2 -51)) record :given-sign (if (minusp (first given)) -1 1))))
+    (values out reports)))
 
 (defun rotate-check (label quaternions vectors record)
   (multiple-value-bind (out reports) (rotate-run quaternions vectors)
@@ -195,13 +213,67 @@ over its length, to within 2^-49 over pi, which holds the vector to within 2^-49
       (assert (= (aref reports i) rotation:rotation-given))
       (incf (rotation-record-answers record))
       (let* ((quaternion (rationals-of quaternions (* 4 i) 4)) (vector (rationals-of vectors (* 3 i) 3))
-             (bound (+ (expt 2 -1060)
+             (bound (+ (expt 2 -1072)
                        (* (expt 2 -49) (cdr (iv-length vector)) (+ 1 (reduce #'+ (mapcar (lambda (x) (* x x)) quaternion)))))))
         (loop :for exact :in (exact-turned quaternion vector) :for j :from 0
               :do (rotation-hold label (format nil "vector ~D, number ~D" i j) (aref out (+ (* 3 i) j)) (iv exact) bound record))))
     out))
 
 ;;; ---- The tests -------------------------------------------------------------------------------
+
+(defun rotation-review-tests (record)
+  "The inputs the batch's reviewer found, each held to what the contract says after it."
+  (flet ((near (found wanted) (<= (abs (- found wanted)) (* 1d-15 (max 1d0 (abs wanted))))))
+    ;; A quarter turn about (0.6, 0.8, 0) with itself is a half turn, to the rounding of its numbers: the product's
+    ;; scalar part is nothing, the report says so, and the vector part is the axis or its negative.
+    (let ((quarter (doubles 0.7071067811865476d0 0.4242640687119285d0 0.5656854249492381d0 0d0)))
+      (multiple-value-bind (out reports) (compose-check "a quarter turn with itself" quarter quarter record)
+        (assert (and (= (aref reports 0) rotation:rotation-half-turn) (near (abs (aref out 1)) 0.6d0) (near (abs (aref out 2)) 0.8d0)))))
+    (multiple-value-bind (out reports)
+        (compose-check "a scalar part of -2^-104" (doubles (+ 1d0 double-float-epsilon) 1d0 0d0 0d0)
+                       (doubles (- 1d0 double-float-epsilon) 1d0 0d0 0d0) record)
+      (assert (and (= (aref reports 0) rotation:rotation-half-turn) (near (abs (aref out 1)) 2d0))))
+    ;; A product whose scalar part is minus zero is written with zero.
+    (multiple-value-bind (out reports) (compose-check "minus one and i" (doubles -1d0 0d0 0d0 0d0) (doubles 0d0 1d0 0d0 0d0) record)
+      (assert (and (= (aref reports 0) rotation:rotation-half-turn) (plusp (float-sign (aref out 0))))))
+    ;; Vectors whose length is within rounding of a half turn, on each side, and one of many turns whose half
+    ;; angle's cosine is within the angle's own rounding of nothing.
+    (let ((reports (nth-value 1 (exp-run (doubles 1.109614523049917d0 2.9391087103620483d0 0d0
+                                                  -1.4148338855322724d0 0.5014515406334287d0 2.7597818446093476d0
+                                                  -4.751086764835481d13 -2.5947892792664074d13 -2.219072891977296d12)))))
+      (assert (equalp reports (indices 2 2 2)) () "Half turns to their rounding: reports ~S." reports))
+    (exp-check "half turns to their rounding" (doubles 1.109614523049917d0 2.9391087103620483d0 0d0
+                                                       -1.4148338855322724d0 0.5014515406334287d0 2.7597818446093476d0)
+               record)
+    ;; A scalar part below zero and too small to keep its sign once it is divided by the rest: the sign is taken
+    ;; from it as given, and the vector part is turned about.
+    (multiple-value-bind (out reports)
+        (normalize-check "a scalar part of the smallest number, below zero"
+                         (doubles (- least-positive-double-float) 4d0 0d0 0d0 -1d-200 1d150 2d150 -3d150 -0d0 1d0 0d0 0d0) record)
+      (assert (and (equalp reports (indices 2 2 2)) (= (aref out 1) -1d0) (minusp (aref out 5)) (plusp (aref out 7))
+                   (= (aref out 9) 1d0))
+              () "Scalar parts too small to keep a sign: ~S." out))
+    ;; A rotation of 10^-162 has a logarithm: the vector part is not squared away beside the scalar part.
+    (multiple-value-bind (out reports) (log-check "rotations too small to square" (doubles 1d0 1d-162 0d0 0d0 1d100 1d-80 0d0 0d0
+                                                                                    1d0 3d-320 -4d-320 0d0)
+                                                  record)
+      (assert (and (equalp reports (indices 0 0 0)) (near (aref out 0) 2d-162) (near (aref out 3) 2d-180)
+                   (<= (abs (- (aref out 6) 6d-320)) 1d-322) (<= (abs (+ (aref out 7) 8d-320)) 1d-322))
+              () "Rotations too small to square: ~S." out))
+    ;; A vector at the top of the format under a rotation of length one is turned, not refused.
+    (multiple-value-bind (out reports)
+        (rotate-run (doubles 0d0 0d0 0d0 1d0 0d0 0d0 0d0 1d0 0.5d0 0.5d0 0.5d0 0.5d0)
+                    (doubles 1d308 0d0 0d0 most-positive-double-float 0d0 0d0 0d0 1.5d308 -1d308))
+      (assert (and (equalp reports (indices 0 0 0)) (= (aref out 0) -1d308) (= (aref out 3) (- most-positive-double-float))
+                   (near (aref out 6) -1d308) (near (aref out 8) 1.5d308))
+              () "Vectors at the top of the format: ~S, ~S." out reports))
+    (rotate-check "vectors of 2^1010 under ordinary rotations" (doubles 0.5d0 0.5d0 -0.5d0 0.5d0 0.6d0 0d0 0.8d0 0d0)
+                  (doubles (expt 2d0 1010) (* -3 (expt 2d0 1008)) (expt 2d0 1001) (* 5 (expt 2d0 1015)) 1d300 -1d290) record)
+    ;; Products and vectors turned that are too small to be normal numbers are right to the last place they have.
+    (compose-check "a product too small" (doubles 1d-162 0d0 0d0 0d0 3d-160 1d-161 0d0 -2d-161) (doubles 1.5d-162 0d0 0d0 0d0 1d-163 0d0 5d-162 0d0)
+                   record)
+    (rotate-check "a vector of the smallest numbers" (doubles 0.5d0 0d0 0.5d0 0d0 0.6d0 0d0 0d0 0.8d0)
+                  (doubles least-positive-double-float 0d0 0d0 1d-320 -3d-321 5d-322) record)))
 
 (defun rotation-known-tests (record)
   (flet ((near (found wanted) (<= (abs (- found wanted)) 1d-15)))
@@ -234,7 +306,9 @@ over its length, to within 2^-49 over pi, which holds the vector to within 2^-49
   ;; Too large to hold: a vector whose length is above the largest double; a product of quaternions of 10^200; a
   ;; vector of 10^200 turned by a quaternion of 10^100.
   (multiple-value-bind (out reports) (exp-run (doubles 1.5d308 1.5d308 0d0 1d300 0d0 0d0))
-    (assert (and (equalp reports (indices 1 0)) (every #'sb-ext:float-nan-p (subseq out 0 4))
+    ;; An angle of 10^300 is known to no better than many turns, so its quaternion is of length one and is reported
+    ;; as within reach of a half turn, as any angle above 2^50 is.
+    (assert (and (equalp reports (indices 1 2)) (every #'sb-ext:float-nan-p (subseq out 0 4))
                  (<= (abs (- 1d0 (reduce #'+ (map 'list (lambda (x) (* x x)) (subseq out 4 8))))) 1d-15))))
   (multiple-value-bind (out reports)
       (compose-run (doubles 1d200 1d200 0d0 0d0 1d200 0d0 0d0 0d0 0d0 1d200 0d0 0d0 0d0 0d0 1d200 0d0 0d0 0d0 0d0 1d200)
@@ -248,8 +322,9 @@ over its length, to within 2^-49 over pi, which holds the vector to within 2^-49
     (assert (and (equalp reports (indices 1 1 1)) (every #'sb-ext:float-nan-p out))))
   (incf (rotation-record-not-held record) 9)
   (multiple-value-bind (out reports) (normalize-run (doubles 0d0 0d0 0d0 0d0 0d0 -3d300 0d0 4d300))
-    (assert (and (equalp reports (indices 3 0)) (every #'sb-ext:float-nan-p (subseq out 0 4))
+    (assert (and (equalp reports (indices 3 2)) (every #'sb-ext:float-nan-p (subseq out 0 4))
                  (equalp (subseq out 4 8) (doubles 0d0 -0.6d0 0d0 0.8d0)))))
+  (rotation-review-tests record)
   (format t "ROTATION-KNOWN-PASS~%"))
 
 (defun rotation-family (record)
@@ -282,7 +357,10 @@ with either sign; products and actions."
           (let ((angle (sqrt (loop :for j :below 3 :sum (expt (aref vectors (+ (* 3 i) j)) 2)))))
             (when (< angle 3.1d0)
               (dotimes (j 3)
-                (assert (<= (abs (- (aref back (+ (* 3 i) j)) (aref vectors (+ (* 3 i) j)))) 1d-14) ()
+                ;; To a part in 10^14 of the angle, however small: and one of the smallest numbers besides.
+                (assert (<= (abs (- (aref back (+ (* 3 i) j)) (aref vectors (+ (* 3 i) j))))
+                            (+ (* 2 least-positive-double-float) (* 1d-14 angle)))
+                        ()
                         "The logarithm of the exponential of vector ~D is ~S." i (subseq back (* 3 i) (* 3 (1+ i))))))
             (when (< angle 3.14d0)
               (dotimes (j 3)
@@ -355,7 +433,7 @@ with either sign; products and actions."
       (assert (same-bits-p (compose-run quaternions quaternions) (compose-run quaternions kept)))
       (let ((long (doubles 3d0 0d0 4d0 0d0 0d0 0d0 0d0 -2d0)) (reports (rotation-reports 2)))
         (assert (= 0 (rc:normalize-code long long reports)))
-        (assert (and (equalp long (doubles 0.6d0 0d0 0.8d0 0d0 0d0 0d0 0d0 -1d0)) (equalp reports (indices 0 0))))))
+        (assert (and (equalp long (doubles 0.6d0 0d0 0.8d0 0d0 0d0 0d0 0d0 -1d0)) (equalp reports (indices 0 2))))))
     (format t "ROTATION-REFUSALS-PASS~%")))
 
 (defun rotation-batch-tests ()

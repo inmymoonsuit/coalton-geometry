@@ -1,7 +1,8 @@
 # Rotations of space
 
 **State: batch 11 is built, 2026-11-30**, and [its record](batch11.md) has what was
-measured; batches 12 and 13 are scope only. The module is general-purpose:
+measured. It has been reviewed: [the review](review11.md) is kept as its reviewer wrote it,
+and [the answers](batch11a.md) say what each finding changed, here and in the code; batches 12 and 13 are scope only. The module is general-purpose:
 it is written to the mathematics, not to one consumer's needs, and it is reviewed batch by
 batch by a reader who is given the contract and the commit and writes tests of their own.
 
@@ -39,8 +40,12 @@ These fix what [the conventions page](../CONTEXT.md#rotations) left provisional.
 - **A rotation acts on a column vector from the left**, and the composition `a ∘ b`
   applies `b` first: it is the quaternion product `a b`.
 - **A quaternion and its negative are one rotation.** Every call here that writes a
-  quaternion writes the one whose scalar part is not below zero. Where the scalar part is
-  exactly zero, a half turn, it writes the one it computed, and says which that is.
+  quaternion writes the one whose scalar part is not below zero, and never as minus zero.
+  **At a half turn the scalar part is nothing, and within the arithmetic's reach of a half
+  turn its sign is noise**: which of the two quaternions is written there rests on a
+  rounding, no arithmetic in doubles can do otherwise, and the call says so, with the report
+  `rotation-half-turn`. There every promise about the numbers is up to the sign of the whole
+  quaternion.
 - **A batch is one array**, a rotation after a rotation: `4 n` doubles for `n` quaternions,
   `3 n` for `n` vectors.
 
@@ -54,11 +59,15 @@ one meaning in every call:
 | | | |
 | --- | --- | --- |
 | 0 | `rotation-given` | The answer is written |
-| 1 | `rotation-not-held` | A number on the way to the answer is too large to hold. The answer's numbers are written as not numbers. No quaternion of length one, and no vector a caller could mean as an angle, ever meets it |
-| 2 | `rotation-half-turn` | From `log!` only. The answer is written |
+| 1 | `rotation-not-held` | A number of the answer, as the arithmetic rounds it, is too large to hold. The answer's numbers are written as not numbers. Each call says when |
+| 2 | `rotation-half-turn` | The rotation is a half turn or within the arithmetic's reach of one. **The answer is written**, and is one of two that are the same rotation. Each call says where its reach is |
 | 3 | `rotation-no-rotation` | From `log!` and `normalize!`: every number of the quaternion is zero. The answer's numbers are written as not numbers |
- An output that is one of the call's inputs is
-the error `RotationOutputAliased`, where the two can have one length. Nothing is
+
+**The order of refusals.** An output that is one of the call's inputs is the error
+`RotationOutputAliased`, raised before anything else is looked at, sizes included; it is
+raised only for the pairs each call names, and two arrays of no numbers are not looked at
+by the calls whose output can share no other length with an input. Then the sizes:
+`RotationBadSize`. Then every number of every input: `RotationNonFinite`. Nothing is
 allocated.
 
 ### The exponential
@@ -71,7 +80,15 @@ about `v / θ`:
     q  =  ± ( cos(θ / 2),  (sin(θ / 2) / θ) v )
 
 with the sign that makes the scalar part not below zero. At `v = 0` it is `(1, 0, 0, 0)`.
-It is not held only for a vector whose length is above the largest double.
+It is not held only for a vector whose length, as the arithmetic rounds it, is above the
+largest double: that is a vector longer than that, or within a rounding of it.
+
+**A half turn.** Where the scalar part computed is no more than `2^-50 (1 + θ)`, which is
+its own bound, the report is `rotation-half-turn`: the angle is within its rounding of an
+odd number of half turns, and the quaternion written may be the negative of the one a
+longer arithmetic would write. For an angle above `2^50` that is every angle: such an
+angle is known to no better than a turn, the bound below says nothing of it, and what is
+written is a quaternion of length one.
 
 The factor `sin(θ / 2) / θ` is `1/2` at zero and has no singularity, and **it is taken
 as that quotient at every angle, with no series**: at a small angle the sine is its
@@ -81,7 +98,7 @@ removed.
 
 **Promised:** the scalar part is within `2^-50 (1 + θ)` of exact, and each number of the
 vector part within `2^-50 (1 + θ) min(1, θ)`, and one unit of the smallest number the
-format has besides. The second is a promise relative to the angle: a rotation of `10^-9`
+format has besides; at a half turn reported, up to the sign of the whole quaternion. The second is a promise relative to the angle: a rotation of `10^-9`
 is held to as many places as a rotation of one. The `1 + θ` is there because an angle of
 many turns is known only to its own rounding, `2^-52 θ`, and half of that is what the sine
 and the cosine of `θ / 2` move by.
@@ -91,15 +108,20 @@ and the cosine of `θ / 2` move by.
 `log!(quaternions, out, reports) -> RotationStatus`
 
 For each quaternion `q = (w, u)`, the rotation vector of the rotation it stands for, of
-length at most a half turn. With `(w, u)` replaced by its negative where `w` is below zero:
+length at most a half turn; the numbers written are each within their bound of that
+vector's, so their own length can pass a half turn by a rounding. With `(w, u)` replaced by its negative where `w` is below zero:
 
     v  =  ( 2 atan2(|u|, w) / |u| ) u
 
 and `v = 0` where `u = 0`. **The quaternion need not be of length one**: the formula
 depends only on its direction, and a quaternion that has drifted from unit length by
 rounding gives the rotation vector of the unit quaternion along it. It is divided by its
-largest number before anything else, so no quaternion of finite numbers is too large or
-too small for it, and `rotation-not-held` does not arise.
+largest number before anything else, and the vector part's length is then taken from the
+vector part's own largest number, so no quaternion of finite numbers is too large or too
+small for it, a vector part far smaller than the scalar part is not squared away, and
+`rotation-not-held` does not arise. *As built first*, the vector part was squared as it
+stood and a rotation below `3 × 10^-162` radians had the logarithm zero; the review found
+that.
 
 **A half turn.** Where `|w|` is no more than `2^-50` of the quaternion's largest number,
 the rotation is a half turn or within the arithmetic's reach of one, where `v` and `-v`
@@ -112,7 +134,11 @@ The angle is twice the arctangent of whichever of `|u| / w` and `w / |u|` is at 
 the second taken from a quarter turn, so that no quotient overflows and the arctangent is
 never asked for an argument above one.
 
-**Promised:** each number of a vector given is within `2^-49` of exact, in radians.
+**Promised:** each number of a vector given is within `2^-49` of exact, in radians, and
+within `2^-46` of the vector's own length besides where that is smaller, and two units of
+the smallest number the format has: a small rotation's logarithm is held to as many places
+as a large one's, and `log(exp v)` is `v` to that for every `v` shorter than a half turn.
+At a half turn reported, up to the sign of the whole vector.
 
 ### Composition
 
@@ -128,12 +154,26 @@ their lengths, exactly; of two unit quaternions to the rounding of each, it has 
 to a few roundings more, and a long chain of products drifts. `normalize!`, below, is the
 caller's to call when it wants.
 
-**Promised:** each number is within `2^-51 |a| |b|` of exact.
+**A half turn.** Where the scalar part computed is no more than `2^-50` of the largest
+number of the vector part, the report is `rotation-half-turn`, and the product written may
+be the negative of the exact one. A quarter turn composed with itself is the ordinary case.
+
+It is not held where a number of the product is too large to hold.
+
+**Promised:** each number is within `2^-50 |a| |b|` of exact, and two units of the smallest
+number the format has; at a half turn reported, up to the sign of the whole quaternion.
+*Corrected after the review*, which reached 0.97 of a bound half as wide and found no term
+for a product too small to be normal.
 
 `normalize!(quaternions, out, reports) -> RotationStatus` divides each quaternion by its
-length, with the sign that makes its scalar part not below zero. No quaternion of finite
-numbers is too large or too small for it; one of nothing is `rotation-no-rotation`. `out` may be `quaternions` itself: it is the one call here that works in place.
-**Promised:** each number is within `2^-51` of exact.
+length, with the sign that makes its scalar part not below zero: **the sign of the scalar
+part as it is given**, however small it is beside the rest, so that a quaternion and its
+unit quaternion always have one logarithm. Its report is `rotation-half-turn` where the
+scalar part written is no more than `2^-50` of the largest other, for a caller's
+information; nothing here rests on a rounding. No quaternion of finite numbers is too
+large or too small for it; one of nothing is `rotation-no-rotation`. `out` may be `quaternions` itself: it is the one call here that works in place.
+**Promised:** each number is within `2^-51` of exact, and one unit of the smallest number
+the format has.
 
 ### A rotation applied to a vector
 
@@ -148,7 +188,15 @@ one of length `λ` the formula is the rotation of the unit quaternion along it o
 `λ = 1`, and it is not divided by `λ²` here. A caller with a quaternion of unknown length
 calls `normalize!` first.
 
-**Promised:** each number is within `2^-49 |x| (1 + |q|²)` of the formula's exact value.
+It is not held where a number of the vector turned, as the arithmetic rounds it, is too
+large to hold: a vector within a rounding of the top of the format, or a quaternion that
+makes it longer. A vector with a number above `2^1000` is turned at a sixteenth of its
+size and brought back, both exactly, so that the doubling in the formula does not pass
+the top where the answer does not. *As built first* it did, and a half turn of a vector of
+`10^308` was refused; the review found that.
+
+**Promised:** each number is within `2^-49 |x| (1 + |q|²)` of the formula's exact value,
+and four units of the smallest number the format has.
 
 ### How it will be checked
 
@@ -159,8 +207,7 @@ calls `normalize!` first.
 - **Laws.** `exp(log q)` is `q` along its direction; `log(exp v)` is `v` for `|v|` below a
   half turn and `v` less whole turns above it; `rotate` by `a b` is `rotate` by `b` and
   then by `a`; lengths and angles are kept; a quaternion and its negative give one answer.
-- **The edges.** Angles from zero through `2^-600` and `2^-10`, on both sides of the
-  series's start; a half turn to the last bit, on both sides; many turns; vectors and
+- **The edges.** Angles from zero through the smallest numbers there are; a half turn to the last bit, on both sides; many turns; vectors and
   quaternions at both ends of the format.
 - **The two rosters, planted defects, allocation**, as for every batch.
 

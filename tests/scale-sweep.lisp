@@ -269,7 +269,8 @@ scale to POWER, and those at OTHER-PLACES."
      (lambda (k)
        (let ((out (make-array 8 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9)))
          (sweep-need (rotation:exp! (sweep-array (doubles 0.25d0 -0.5d0 0.75d0 0d0 0d0 0.625d0) k) out reports) rotation:RotationSuccess)
-         (unless (every #'zerop reports)
+         ;; Given, or given and within reach of a half turn, which every angle above 2^50 is.
+         (unless (every (lambda (report) (member report '(0 2))) reports)
            (error "exp! gave none: reports ~S" reports))
          (flet ((off (from) (abs (- 1d0 (loop :for j :from from :below (+ from 4) :sum (expt (aref out j) 2))))))
            (list (sweep-out "off length one" (max (off 0) (off 4)) 0 :kind :within :bound 1d-15)

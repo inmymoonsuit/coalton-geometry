@@ -66,8 +66,9 @@ Fixed with [the rotations module's contract](docs/rotation.md#conventions).
 
 - **A unit quaternion is four numbers, the scalar part first**: `w, x, y, z`.
 - **A quaternion and its negative are the same rotation.** A call that returns a
-  quaternion returns the one with a non-negative scalar part; where the scalar part is
-  zero the contract says which.
+  quaternion returns the one with a non-negative scalar part. Where the scalar part is
+  nothing, or within the arithmetic's reach of it, which of the two is written rests on a
+  rounding, and the call reports a half turn.
 - **A rotation vector is an axis times an angle in radians.** Any finite vector is one. A
   call that returns one returns an angle of at most a half turn.
 - **A rotation acts on a column vector from the left**, and a composition `a ∘ b` applies
