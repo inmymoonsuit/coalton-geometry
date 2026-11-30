@@ -26,6 +26,7 @@ what each waits for.
 | `coalton-geometry/conic/ellipse` | For a batch of points, every foot of each on an ellipse: its angle with a bound on its error, its position and its distance, the nearest and the farthest marked, and a report of a tie or of feet that cannot be counted; and one foot followed from where it was, from an angle or along a segment of states; the derivatives of a foot's angle; and the radius of curvature and the unit tangent at an angle, with their derivatives | [docs/conic-ellipse.md](docs/conic-ellipse.md) |
 | `coalton-geometry/conic/parabola` | For a parabola given by its focus and its vertex: a point's distance from the focus less its distance from the directrix, with its derivatives in the point, the focus and the vertex; and the radius of curvature and the unit tangent at a point of it, with their derivatives | [docs/conic-parabola.md](docs/conic-parabola.md) |
 | `coalton-geometry/rotation` | Rotations of space as unit quaternions: the exponential from a rotation vector and the logarithm back, composition, a quaternion brought to length one, a rotation applied to a vector, the right and left Jacobians of the exponential and of the logarithm, the matrix of a rotation, and the angle of a rotation about an axis followed across whole turns, each for a batch with a report for each | [docs/rotation.md](docs/rotation.md) |
+| `coalton-geometry/measure` | The distances of space: between two points, from a point to a line and to a plane with the foot, and between two lines with the point of each nearest the other, each for a batch, with the gradient where there is one and a report where there is none | [docs/measure.md](docs/measure.md) |
 
 It is the sister of [coalton-linalg](https://github.com/inmymoonsuit/coalton-linalg),
 numerical linear algebra in Coalton, and is built to the same rules: contracts written
@@ -63,6 +64,7 @@ reference.
 | `tests/conic-parabola.lisp`, `tests/conic-parabola-callers.ct` | The parabola against its contract: each number held to rational intervals, the derivatives to exact differences |
 | `tests/rotation.lisp`, `tests/rotation-callers.ct` | Rotations against their contract: the exponential held to rational intervals, the logarithm to the exponential, the rest to rational arithmetic |
 | `tests/rotation-jacobians.lisp` | The Jacobians held to rational intervals, and to the exponential of a vector moved a little, in exact arithmetic |
+| `tests/measure-callers.ct`, `tests/measure.lisp` | The distances held to exact arithmetic, each gradient to what its measure moves by, and a family in the plane |
 | `tests/rotation-twist.lisp` | The angle about an axis held to rational intervals and an interval of pi, to a swing after a twist of a known angle, and to a hinge followed through ten turns each way |
 | `tests/aliasing.lisp`, `tests/scale-sweep.lisp` | The two [rosters](docs/rosters.md), which every exported call answers |
 | `public-packages.sexp`, `tests/packages.lisp` | The library's public packages as data, for a consumer's own checks to read, and the check that holds the list to the sources |

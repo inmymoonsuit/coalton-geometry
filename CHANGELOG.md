@@ -2,6 +2,16 @@
 
 Changes a caller can meet.
 
+## 0.14.0 — 2026-11-30
+
+A new package, `coalton-geometry/measure`, with the distances of space: `distance!`
+between two points, `point-line!` and `point-plane!` from a point to a line and to a
+plane, each with the foot, and `line-line!` between two lines, with the point of each
+nearest the other and a tolerance for lines taken as parallel. Each writes the gradient
+where there is one and reports where there is none. A caller in a plane gives third
+numbers of zero and gets third numbers of zero. [The contract](docs/measure.md#batch-14-distances)
+and [batch 14's record](docs/batch14.md) have the rest. Nothing that was there changed.
+
 ## 0.13.1 — 2026-11-30
 
 `twist!`, after its review. [The review](docs/review13.md) is kept as written, and

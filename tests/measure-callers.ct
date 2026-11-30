@@ -1,0 +1,66 @@
+(cl:defpackage #:coalton-geometry/tests/measure-callers
+  (:use #:coalton #:coalton-prelude)
+  (:local-nicknames (#:arr #:coalton/lisparray) (#:measure #:coalton-geometry/measure))
+  (:export #:distance-code #:point-line-code #:point-plane-code #:line-line-code
+           #:distance-loop #:point-line-loop #:point-plane-loop #:line-line-loop))
+(cl:in-package #:coalton-geometry/tests/measure-callers)
+(cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
+
+;;; A caller's side of the measure module, compiled in a file and a package of its own.
+
+(coalton-toplevel
+  (declare status-code (measure:MeasureStatus -> UFix))
+  (define (status-code status)
+    (match status
+      ((measure:MeasureSuccess) 0)
+      ((measure:MeasureBadSize) 1)
+      ((measure:MeasureNonFinite) 2)
+      ((measure:MeasureBadTolerance) 3)))
+
+  (declare distance-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (distance-code first second out reports)
+    "The status of distance! as a number."
+    (status-code (measure:distance! first second out reports)))
+
+  (declare point-line-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (point-line-code points lines out reports)
+    "The status of point-line! as a number."
+    (status-code (measure:point-line! points lines out reports)))
+
+  (declare point-plane-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (point-plane-code points planes out reports)
+    "The status of point-plane! as a number."
+    (status-code (measure:point-plane! points planes out reports)))
+
+  (declare line-line-code (arr:LispArray F64 * arr:LispArray F64 * F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (line-line-code first second parallel out reports)
+    "The status of line-line! as a number."
+    (status-code (measure:line-line! first second parallel out reports)))
+
+  (declare distance-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (distance-loop first second out reports tally count)
+    "count calls of distance!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (measure:distance! first second out reports) measure:MeasureSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare point-line-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (point-line-loop points lines out reports tally count)
+    "count calls of point-line!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (measure:point-line! points lines out reports) measure:MeasureSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare point-plane-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (point-plane-loop points planes out reports tally count)
+    "count calls of point-plane!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (measure:point-plane! points planes out reports) measure:MeasureSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare line-line-loop (arr:LispArray F64 * arr:LispArray F64 * F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (line-line-loop first second parallel out reports tally count)
+    "count calls of line-line!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (measure:line-line! first second parallel out reports) measure:MeasureSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1))))))

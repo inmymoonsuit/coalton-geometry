@@ -1,8 +1,8 @@
 # Batch plan
 
 State: reviewed and accepted by the library's first consumer on 2026-11-22. **Batches 1
-to 13 are built** (records: [batch 1](batch1.md), [batch 2](batch2.md),
-[batch 3](batch3.md), [batch 4](batch4.md), [batch 5](batch5.md), [batch 6](batch6.md), [batch 7](batch7.md), [batch 8](batch8.md), [batch 9](batch9.md), [batch 10](batch10.md), [batch 11](batch11.md), [the first fix batch](fixes1.md), [batch 11's review](review11.md) and [its answers](batch11a.md), [batch 12](batch12.md), [its review](review12.md) and [the answers](batch12a.md), [batch 13](batch13.md), [its review](review13.md) and [the answers](batch13a.md), and [an outside audit of the three](batch3a.md)); nothing else is. [The roadmap](../ROADMAP.md) has the
+to 14 are built** (records: [batch 1](batch1.md), [batch 2](batch2.md),
+[batch 3](batch3.md), [batch 4](batch4.md), [batch 5](batch5.md), [batch 6](batch6.md), [batch 7](batch7.md), [batch 8](batch8.md), [batch 9](batch9.md), [batch 10](batch10.md), [batch 11](batch11.md), [the first fix batch](fixes1.md), [batch 11's review](review11.md) and [its answers](batch11a.md), [batch 12](batch12.md), [its review](review12.md) and [the answers](batch12a.md), [batch 13](batch13.md), [its review](review13.md) and [the answers](batch13a.md), [batch 14](batch14.md), and [an outside audit of the three](batch3a.md)); nothing else is. [The roadmap](../ROADMAP.md) has the
 consumer's ranking this plan follows; [the design notes](design.md) have the decisions
 every batch rests on.
 
@@ -40,7 +40,7 @@ need, adjusted so that nothing is built before what it stands on.
 | 11, built | `rotation` | The exponential and the logarithm between rotation vectors and unit quaternions, composition, and a rotation applied to a vector. [Contract](rotation.md#batch-11-the-exponential-the-logarithm-composition-and-action) | nothing |
 | 12, built | `rotation` | The right and left Jacobians of the exponential and their inverses. [Scope](rotation.md#batch-12-the-jacobians) | 11 |
 | 13, built | `rotation` | The angle of a rotation about an axis, followed across whole turns. [Scope](rotation.md#batch-13-an-angle-followed-about-an-axis) | 11 |
-| 14 | `measure` | Distances between points, lines and planes, with feet, nearest points and gradients. [Scope and contract](measure.md#batch-14-distances) | nothing |
+| 14, built | `measure` | Distances between points, lines and planes, with feet, nearest points and gradients. [Scope and contract](measure.md#batch-14-distances) | nothing |
 | 15 | `measure` | Angles between directions, and about an axis, signed and followed, with gradients named where they do not exist. [Scope and contract](measure.md#batch-15-angles) | 14 |
 | later | `surface` | Nearest points on a plane, a cylinder, a cone, a sphere and a curve of space | 3 |
 

@@ -223,6 +223,29 @@ expected of each pair that can be one array. An entry of (key :exempt reason) ha
                           (make-array 2 :element-type 'double-float :initial-element 0d0) (indices 9)))
          (lambda (a) (rc:twist-code (first a) (second a) (third a) (fourth a) (fifth a)))
          '())
+   ;; Two sets of points may be one set: every point is then nothing from itself. An answer is four numbers a
+   ;; pair and a point three, so no output is of an input's length.
+   (list "coalton-geometry/measure:distance!"
+         (lambda () (list (doubles 1d0 2d0 3d0) (doubles 1d0 2d0 3d0) (make-array 4 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (mc:distance-code (first a) (second a) (third a) (fourth a)))
+         '(((0 1) :same)))
+   ;; A point is three numbers, a line or a plane six and an answer seven: no two arrays are of one length.
+   (list "coalton-geometry/measure:point-line!"
+         (lambda () (list (doubles 1d0 2d0 3d0) (doubles 0d0 0d0 0d0 1d0 1d0 0d0) (make-array 7 :element-type 'double-float :initial-element 0d0)
+                          (indices 9)))
+         (lambda (a) (mc:point-line-code (first a) (second a) (third a) (fourth a)))
+         '())
+   (list "coalton-geometry/measure:point-plane!"
+         (lambda () (list (doubles 1d0 2d0 3d0) (doubles 0d0 0d0 0d0 1d0 1d0 0d0) (make-array 7 :element-type 'double-float :initial-element 0d0)
+                          (indices 9)))
+         (lambda (a) (mc:point-plane-code (first a) (second a) (third a) (fourth a)))
+         '())
+   ;; Two sets of lines may be one set: every line is then parallel to itself and nothing from itself.
+   (list "coalton-geometry/measure:line-line!"
+         (lambda () (list (doubles 1d0 2d0 3d0 1d0 1d0 0d0) (doubles 1d0 2d0 3d0 1d0 1d0 0d0)
+                          (make-array 8 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (mc:line-line-code (first a) (second a) 0d0 (third a) (fourth a)))
+         '(((0 1) :same)))
    ;; Both ends of a cubic of seventeen control points: thirty-four numbers of the ends, and thirty-four of the
    ;; control points; two ends asked for, and two reports.
    (list "coalton-geometry/spline/curve:end-shape!"

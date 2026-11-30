@@ -1,13 +1,13 @@
 # Measures of space
 
-**State: scope and contract, 2026-11-30; not built.** Nothing here is in the library yet.
-The build may change a promise, and where it does this page will say what changed and
-what was measured, as [the rotations' page](rotation.md) does. The module is
+**State: batch 14 is built, 2026-11-30**, and [its record](batch14.md) has what was
+measured; batch 15 has its contract and is not built. Where the build changed a promise
+this page says what changed, as [the rotations' page](rotation.md) does. The module is
 general-purpose: it is written to the mathematics, not to one consumer's needs, and it is
 reviewed batch by batch by a reader who is given the contract and the commit and writes
 tests of their own.
 
-Package `coalton-geometry/measure`, to be in `src/measure.ct`.
+Package `coalton-geometry/measure`, in [`src/measure.ct`](../src/measure.ct).
 
 ## What it is for
 
@@ -24,7 +24,7 @@ none.
 
 | Batch | What | State |
 | --- | --- | --- |
-| 14 | Distances: between two points; from a point to a line and to a plane, with the foot; between two lines, with the nearest point of each | [Its contract](#batch-14-distances); not built |
+| 14 | Distances: between two points; from a point to a line and to a plane, with the foot; between two lines, with the nearest point of each | [Its contract](#batch-14-distances); [built](batch14.md) |
 | 15 | Angles: between two directions; and from one direction to another about an axis, signed and followed across whole turns | [Its contract](#batch-15-angles); not built |
 
 **Not in scope:** segments, rays and half-planes, which need the ends looked at and are a
@@ -59,7 +59,13 @@ whether two lines meet, which belong with the exact predicates of the roadmap.
 - **A gradient is with respect to the numbers as given.** Where a direction comes in, the
   gradient is with respect to its three numbers, not to a unit vector along it.
 
-Statuses: `MeasureSuccess`, `MeasureBadSize`, `MeasureNonFinite`. Reports, one number a
+- **A tolerance is the caller's**, an argument in the units of what it is compared with,
+  as [the conventions](../CONTEXT.md) ask. One call of batch 14 has one: the sine at and
+  below which two lines are taken as parallel.
+
+Statuses, found in this order: `MeasureBadSize`, an array of the wrong length;
+`MeasureNonFinite`, a number of an array that is not finite; `MeasureBadTolerance`, a
+tolerance that is not finite or is below zero; and `MeasureSuccess`. Reports, one number a
 measure, shared by every call of the module:
 
 | | | |
@@ -68,7 +74,7 @@ measure, shared by every call of the module:
 | 1 | `measure-not-held` | A number of the answer is too large to hold. Every place is written as not a number |
 | 2 | `measure-no-direction` | A direction given is three zeros. Every place is written as not a number |
 | 3 | `measure-no-gradient` | The measure is written and has no gradient there: two points that are one, a point on the line it is measured from, directions that are parallel. The gradient's places are written as not numbers |
-| 4 | `measure-parallel` | From `line-line!` alone: the lines are parallel, or as near it as leaves the nearest points fewer than half their places. The distance is written, and one pair of nearest points among the many |
+| 4 | `measure-parallel` | From `line-line!` alone: the sine of the angle between the lines is no more than the tolerance given. The distance written is from the first line's point to the second line, and the points are that point and its foot |
 | 5 | `measure-along-axis` | From `angle-about!` alone: a direction is along the axis, or as near it as leaves the angle fewer than half its places. The angle is written as not a number, and the second number is written |
 
 ## How the arithmetic is done
@@ -86,6 +92,10 @@ the origin, have a difference with few places, and nothing done afterwards gets 
 That loss is the caller's numbers', not the call's, and every promise below is stated on
 the differences as the doubles give them.
 
+**Among the smallest numbers a rounding is half of one of them.** Every bound below has
+that added: `2^-1075`. A length of one and a half of the smallest number is written as one
+or as two of it, and no arithmetic in doubles does better.
+
 ## Batch 14: distances
 
 ### Between two points
@@ -102,7 +112,7 @@ the unit vector `u = (b - a) / d`. The gradient of `d` in `b` is `u`, and in `a`
 
 **Promised:** `d` within `2^-51 d` of the length of the difference as the doubles give it,
 and each number of `u` within `2^-51`. At every size: a difference of one unit of the
-smallest number has that length exactly.
+smallest number along an axis has that length exactly.
 
 ### From a point to a line
 
@@ -112,13 +122,21 @@ For each point `x` and line through `p` along `v`: `out` is seven doubles, the d
 `d` from the point to the line, the foot `f`, which is the point of the line nearest `x`,
 and the unit vector `u = (x - f) / d`, which is the gradient of `d` in `x`.
 
-- A point on the line, to the arithmetic: `d` is zero, the report is
-  `measure-no-gradient`, `f` is written and `u` is not numbers.
+- A point on the line, as the arithmetic finds it, with nothing of its offset across the
+  line: `d` is zero, the report is `measure-no-gradient`, `f` is written and `u` is not
+  numbers. **No tolerance decides this.** A point that is on the line in exact arithmetic
+  and not in doubles is given a distance within the promise of nothing, which is a
+  rounding of `r`, and a unit vector the promise says nothing of.
 - `measure-no-direction` where `v` is three zeros.
+- `measure-not-held` where `x - p`, the distance or a number of the foot is past the top
+  of the format.
 
-The distance is the length of the part of `x - p` across `v`, taken from the cross
-product, not from a difference of squares, so that a point near the line keeps its
-places.
+The distance is the length of the part of `x - p` across `v`: the offset less its part
+along the line, with what that subtraction leaves along the line by rounding taken out a
+second time. It is not a difference of squares, which would lose half the places of a
+point near the line. *As drafted*, this said the cross product; the part across is the
+same length, and is also the direction the unit vector needs, so one is formed and not
+both.
 
 **Promised,** with `r = |x - p|`: `d` within `2^-50 r`, each number of `f` within
 `2^-50 r` and a rounding of `p`'s own number, and each number of `u` within `2^-50 r / d`.
@@ -136,6 +154,8 @@ in `x`, everywhere. There is no place without a gradient: the signed distance ha
 corner.
 
 - `measure-no-direction` where `n` is three zeros.
+- `measure-not-held` where `x - p`, the signed distance or a number of the foot is past
+  the top of the format.
 
 **Promised,** with `r = |x - p|`: `s` within `2^-50 r`, each number of `f` within
 `2^-50 r` and a rounding of `x`'s own number, each number of the unit normal within
@@ -143,26 +163,39 @@ corner.
 
 ### Between two lines
 
-`line-line!(first, second, out, reports) -> MeasureStatus`
+`line-line!(first, second, parallel, out, reports) -> MeasureStatus`
 
 For each pair of lines, through `p₁` along `v₁` and through `p₂` along `v₂`: `out` is
 eight doubles, the distance `d` between the lines, the point `c₁` of the first nearest
 the second, the point `c₂` of the second nearest the first, and
 `k = |v₁ × v₂| / (|v₁| |v₂|)`, the sine of the angle between them, which says how well the
-two points are known.
+two points are known and is never written above one. `parallel` is a tolerance, one
+double for the call: the sine at and below which two lines are taken as parallel.
 
 - **Lines that meet** have `d` of zero, or of a rounding, and `c₁` and `c₂` are the
   meeting point twice, to the promise.
-- **Parallel lines**, where `k` is no more than `2^-26`: the report is `measure-parallel`,
-  `d` is the distance from `p₁` to the second line, `c₁` is `p₁` and `c₂` is its foot on
-  the second line. Every point of the first line is as near the second as any other, and
-  this pair is one of them.
+- **Lines taken as parallel**, where `k` as written is no more than `parallel`: the report
+  is `measure-parallel`, `d` is the distance from `p₁` to the second line, `c₁` is `p₁`,
+  bit for bit, and `c₂` is its foot on the second line. Of lines that are parallel, every
+  point of the first is as near the second as any other, and this pair is one of them. Of
+  lines that are only within the tolerance of it, these are not the nearest points and
+  `d` is not the least distance: they are what the report says they are.
+- **A tolerance of zero** takes as parallel only lines whose directions, each brought to
+  length one, have a cross product of nothing: the same direction or its opposite, to the
+  last place. Directions that are parallel in exact arithmetic and not in doubles are then
+  measured as the lines the doubles are, which meet or pass far away, and the promise
+  below says how little is known of where.
 - `measure-no-direction` where either direction is three zeros.
+- `measure-not-held` where `p₂ - p₁`, the distance or a number of either point is past the
+  top of the format, which lines within a rounding of parallel and no tolerance may be.
 
 **Promised,** with `r = |p₂ - p₁|`: `k` within `2^-50`; where the report is
 `measure-given`, `d` within `2^-49 r / k` and each number of `c₁` and `c₂` within
-`2^-49 r / k` and a rounding of its own line's point; where it is `measure-parallel`, what
-`point-line!` promises.
+`2^-48 r / k²` and a rounding of itself; where it is `measure-parallel`, what
+`point-line!` promises of `p₁` and the second line. *As drafted*, the points were promised
+within `r / k`. They are as far along their lines as `r / k`, and that far along a line
+whose direction is known to a rounding over `k` is known to `r / k²`; and the drafted
+`2^-26`, fixed in the call, would have left them no places at all where it stopped.
 
 The gradient of `d` has no place in this call. Where `d` is above zero it is the unit
 vector `(c₁ - c₂) / d` for the first line moved as a whole, and its negative for the
@@ -176,7 +209,7 @@ second, which `distance!` gives from the two points written.
 | Two parallel planes, their distance | `point-plane!`, of one plane's point and the other plane |
 | A point and an axis | `point-line!`; an axis is a line |
 
-### How it will be checked
+### How it is checked
 
 - **Exact references.** Every input is a rational number; a distance is the root of a
   rational, enclosed to a part in `2^200`; feet and nearest points are rational.
@@ -288,10 +321,11 @@ is built.
 2. **Lines by a point and a direction, planes by a point and a normal.** A plane by four
    numbers, a normal and an offset, is shorter and loses the places of a plane far from
    the origin; it is not offered.
-3. **`2^-26` for parallel and for along the axis**, as `twist!` has it: half the places of
-   a double. A caller with its own tolerance reads `k` or `m`, which are written whatever
-   the report.
-4. **`line-line!` writes a pair of points for parallel lines**, with a report, where it
-   could have written none. A caller that draws the distance needs somewhere to draw it.
+3. **`2^-26` for parallel directions and for along the axis**, in batch 15, as `twist!`
+   had it before its review. Batch 14's one tolerance became an argument when it was
+   built, and batch 15's are to be looked at the same way before it is.
+4. **`line-line!` writes a pair of points for lines taken as parallel**, with a report,
+   where it could have written none. A caller that draws the distance needs somewhere to
+   draw it. For lines within the tolerance and not parallel the pair is not the nearest.
 5. **Gradients of the line-to-line distance and of the angle about an axis are named and
    not written.** Each is a formula of what the call does write.
