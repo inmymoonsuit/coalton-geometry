@@ -227,6 +227,50 @@ refusal of the run."
 (defun sweep-roster ()
   "The entries."
   (append (list
+   (sweep-entry "a foot followed along a segment, the radii and the points scaled"
+       (ellipse:follow-foot!) 1d-13
+       '((-1020 -520 :limit) (-512 -512 :close) (-510 400 :exact) (510 1020 :limit))
+     (lambda (k)
+       (let* ((search (ellipse:make-feet-search 44 600))
+              (out (make-array 10 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9))
+              (status (ellipse:follow-foot! search
+                                            (doubles 0d0 0d0 (sweep-number 5d0 k) (sweep-number 2d0 k) 0.8775825618903728d0
+                                                     0.479425538604203d0)
+                                            (doubles (sweep-number 0.25d0 k) (sweep-number -0.5d0 k) (sweep-number 5.5d0 k)
+                                                     (sweep-number 1.75d0 k) 0.75d0 0.625d0)
+                                            (sweep-array (doubles 6d0 3d0 1d0 0.5d0) k)
+                                            (sweep-array (doubles 6.5d0 2.5d0 1.25d0 0.75d0) k)
+                                            (doubles -0.03888119666383839d0 1.4d0) (indices 1 1) 0d0 out reports)))
+         (unless (eq status (coalton:coalton ellipse:EllipseSuccess))
+           (error "follow-foot! returned ~A" status))
+         (unless (every #'zerop reports)
+           (error "follow-foot! did not certify: reports ~S" reports))
+         (unless (loop :for i :below 2 :always (<= (aref out (+ (* 5 i) 1)) 1d-11))
+           (error "follow-foot! enclosed an angle no better than ~S" 1d-11))
+         (flet ((column (j) (coerce (loop :for i :below 2 :collect (aref out (+ (* 5 i) j))) '(simple-array double-float (*)))))
+           (list (sweep-out "angles" (column 0) 0) (sweep-out "x" (column 2) 1) (sweep-out "y" (column 3) 1)
+                 (sweep-out "distances" (column 4) 1))))))
+   ;; The same limits as the feet themselves have, below.
+   (sweep-entry "a foot followed on an ellipse, the radii and the points scaled"
+       (ellipse:held-foot!) 1d-13
+       '((-1020 -1020 :refused) (-1000 -520 :limit) (-512 -510 :close) (-400 400 :exact) (510 1020 :limit))
+     (lambda (k)
+       (let* ((search (ellipse:make-feet-search 44 600))
+              (out (make-array 15 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9 9))
+              (status (ellipse:held-foot! search
+                                          (doubles 0d0 0d0 (sweep-number 5d0 k) (sweep-number 2d0 k) 0.8775825618903728d0
+                                                   0.479425538604203d0)
+                                          (sweep-array (doubles 6d0 3d0 1d0 0.5d0 6d0 3d0) k) (doubles 0.3d0 1.2d0 0.5d0)
+                                          (indices 1 1 1) 0d0 out reports)))
+         (unless (eq status (coalton:coalton ellipse:EllipseSuccess))
+           (error "held-foot! returned ~A" status))
+         (unless (every #'zerop reports)
+           (error "held-foot! found no foot: reports ~S" reports))
+         (unless (loop :for i :below 3 :always (<= (aref out (+ (* 5 i) 1)) 1d-11))
+           (error "held-foot! enclosed an angle no better than ~S" 1d-11))
+         (flet ((column (j) (coerce (loop :for i :below 3 :collect (aref out (+ (* 5 i) j))) '(simple-array double-float (*)))))
+           (list (sweep-out "angles" (column 0) 0) (sweep-out "x" (column 2) 1) (sweep-out "y" (column 3) 1)
+                 (sweep-out "distances" (column 4) 1))))))
    ;; An ellipse about the origin, its radii and the points scaled: no angle moves. The foot
    ;; equation is a product of two lengths: from 2^510 it cannot be held, and below 2^-510 the
    ;; number added for underflow is most of its error, so that an angle is enclosed loosely or

@@ -5,11 +5,15 @@
   (:export #:FeetSearch #:make-feet-search
            #:EllipseError #:EllipseOutputAliased
            #:EllipseStatus #:EllipseSuccess #:EllipseBadSize #:EllipseBadTolerance #:EllipseNonFinite #:EllipseBadRadius
-           #:EllipseBadRotation
+           #:EllipseBadRotation #:EllipseBadKind
            #:kind-none #:kind-least #:kind-greatest #:foot-unknown
            #:report-nearest-tied #:report-farthest-tied #:report-arc-unresolved #:report-nearest-unknown
            #:report-farthest-unknown #:report-every-angle #:report-not-held
-           #:feet!))
+           #:feet!
+           #:held-foot #:held-locus-end #:held-unresolved #:held-not-held
+           #:held-foot!
+           #:follow-foot #:follow-not-certified #:follow-not-held
+           #:follow-foot!))
 (cl:in-package #:coalton-geometry/conic/ellipse)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -38,7 +42,9 @@
     EllipseBadRadius
     "A radius is not above zero."
     EllipseBadRotation
-    "The cosine and the sine given for the rotation are both zero.")
+    "The cosine and the sine given for the rotation are both zero."
+    EllipseBadKind
+    "A kind asked for is neither kind-least nor kind-greatest.")
 
   (declare kind-none UFix)
   (define kind-none "No foot in this place." 0)
@@ -102,7 +108,13 @@
   (declare n-px UFix) (define n-px 35)
   (declare n-py UFix) (define n-py 36)
   (declare n-turned UFix) (define n-turned 37)
-  (declare number-slot-count UFix) (define number-slot-count 38)
+  (declare n-dde UFix) (define n-dde 38)
+  (declare n-m3 UFix) (define n-m3 39)
+  (declare n-spread UFix) (define n-spread 40)
+  (declare n-m2seg UFix) (define n-m2seg 41)
+  (declare n-tau UFix) (define n-tau 42)
+  (declare n-delta UFix) (define n-delta 43)
+  (declare number-slot-count UFix) (define number-slot-count 44)
   (declare s-top UFix) (define s-top 0)
   (declare s-prev UFix) (define s-prev 1)
   (declare s-count UFix) (define s-count 2)
@@ -113,7 +125,9 @@
   (declare s-best UFix) (define s-best 7)
   (declare s-depth UFix) (define s-depth 8)
   (declare s-budget UFix) (define s-budget 9)
-  (declare state-slot-count UFix) (define state-slot-count 10)
+  (declare s-halved UFix) (define s-halved 10)
+  (declare s-narrowed UFix) (define s-narrowed 11)
+  (declare state-slot-count UFix) (define state-slot-count 12)
 
   (declare margin F64)
   (define margin #.(cl:scale-float 1d0 -40))
@@ -144,7 +158,9 @@
     (shi (arr:LispArray F64))
     (slevel (arr:LispArray UFix))
     (found (arr:LispArray F64))
-    (kinds (arr:LispArray UFix)))
+    (kinds (arr:LispArray UFix))
+    (between (arr:LispArray F64))
+    (spot (arr:LispArray F64)))
 
   (repr :transparent)
   (define-type FeetSearch
@@ -164,7 +180,8 @@
     (MkFeetSearch (FeetStorage (arr:make number-slot-count 0.0d0) state
                                (arr:make (+ depth 12) 0.0d0) (arr:make (+ depth 12) 0.0d0)
                                (arr:make (+ depth 12) (the UFix 0))
-                               (arr:make 16 0.0d0) (arr:make 4 (the UFix 0)))))
+                               (arr:make 16 0.0d0) (arr:make 4 (the UFix 0))
+                               (arr:make 6 0.0d0) (arr:make 2 0.0d0))))
 
   ;; ---- The foot equation at an angle ---------------------------------------------------------
 
@@ -179,6 +196,15 @@
     (let gamma = (arr:aref num n-gamma))
     (arr:set! num n-e (+ (- (* alpha (* s c)) (* beta s)) (* gamma c)))
     (arr:set! num n-de (- (- (* alpha (* (- c s) (+ c s))) (* beta c)) (* gamma s))))
+
+  (declare evaluate-second! (FeetStorage * F64 -> Void))
+  (define (evaluate-second! store angle)
+    "E and its first and second derivatives at the angle, into their slots."
+    (let num = (.num store))
+    (evaluate! store angle)
+    (arr:set! num n-dde (- (+ (* (* -4.0d0 (arr:aref num n-alpha)) (* (sin angle) (cos angle)))
+                              (* (arr:aref num n-beta) (sin angle)))
+                           (* (arr:aref num n-gamma) (cos angle)))))
 
   (declare distance-at (FeetStorage * F64 -> F64))
   (define (distance-at store angle)
@@ -224,9 +250,9 @@
     (arr:set! num n-umax (max (arr:aref num n-umax) (+ d slack)))
     (flag! store report-arc-unresolved))
 
-  (declare narrow! (FeetStorage * F64 -> Void))
-  (define (narrow! store left-sign)
-    "The one foot of the block, on which E is monotone and has opposite signs at its ends: followed by Newton's step inside a bracket until its bound is within the step or E is within its error of zero."
+  (declare narrow-angle! (FeetStorage * F64 -> Void))
+  (define (narrow-angle! store left-sign)
+    "The one foot of the block, on which E is monotone and has opposite signs at its ends: followed by Newton's step inside a bracket until its bound is within the step or E is within its error of zero. The angle and its bound go to their slots."
     (let num = (.num store))
     (let state = (.state store))
     (let e0 = (arr:aref num n-e0))
@@ -236,15 +262,15 @@
     (arr:set! num n-high (arr:aref num n-br))
     (arr:set! num n-at (+ (arr:aref num n-bl) (* 0.5d0 (- (arr:aref num n-br) (arr:aref num n-bl)))))
     (arr:set! num n-bound math:infinity)
-    (arr:set! state s-done 0)
-    (for ((pass 0 (+ pass 1))) :while (and (< pass 64) (zero? (arr:aref state s-done)))
+    (arr:set! state s-narrowed 0)
+    (for ((pass 0 (+ pass 1))) :while (and (< pass 64) (zero? (arr:aref state s-narrowed)))
       (let at = (arr:aref num n-at))
       (evaluate! store at)
       (let e = (arr:aref num n-e))
       (arr:set! num n-bound (* (/ (+ (abs e) e0) lam) kept-up))
       (cond
         ((or (<= (arr:aref num n-bound) step) (<= (abs e) (* e0 kept-up)))
-         (arr:set! state s-done 1))
+         (arr:set! state s-narrowed 1))
         (True
          (if (== (> e 0.0d0) (> left-sign 0.0d0))
              (arr:set! num n-low at)
@@ -254,8 +280,15 @@
          (let next = (- at (/ e (arr:aref num n-de))))
          (let chosen = (if (and (> next low) (< next high)) next (+ low (* 0.5d0 (- high low)))))
          (if (or (== chosen at) (not (and (> chosen low) (< chosen high))))
-             (arr:set! state s-done 1)
-             (arr:set! num n-at chosen)))))
+             (arr:set! state s-narrowed 1)
+             (arr:set! num n-at chosen))))))
+
+  (declare narrow! (FeetStorage * F64 -> Void))
+  (define (narrow! store left-sign)
+    "The one foot of the block, entered among the feet found."
+    (let num = (.num store))
+    (let state = (.state store))
+    (narrow-angle! store left-sign)
     (let at = (arr:aref num n-at))
     (let bound = (arr:aref num n-bound))
     (let count = (arr:aref state s-count))
@@ -406,11 +439,10 @@
         (return True)))
     False)
 
-  (declare one-point! (FeetStorage * arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
-  (define (one-point! store points i feet marks)
-    "Every foot of the point numbered i, with its marks and its report."
+  (declare frame! (FeetStorage * arr:LispArray F64 * UFix -> Boolean))
+  (define (frame! store points i)
+    "The point numbered i turned back by the pair, the coefficients of its foot equation, and the bounds of their errors, into their slots. False where one cannot be held."
     (let num = (.num store))
-    (let state = (.state store))
     (let a = (arr:aref num n-ra))
     (let b = (arr:aref num n-rb))
     ;; The point in the ellipse's own frame, and the error of each of its coordinates there.
@@ -436,8 +468,22 @@
     (arr:set! num n-e0 e0)
     (arr:set! num n-m2 m2)
     (arr:set! num n-ed0 (+ (* relative (+ (* turned (+ a b)) (+ (abs px) (abs py)))) tiny))
-    (unless (and (finite? e0) (finite? m2) (finite? (arr:aref num n-ed0)))
+    (arr:set! num n-m3 (+ (* (+ (+ (* 4.0d0 (abs (arr:aref num n-alpha))) (abs beta)) (abs gamma)) kept-up) (* 4.0d0 e0)))
+    (and (finite? e0) (finite? m2) (finite? (arr:aref num n-ed0)) (finite? (arr:aref num n-m3))))
+
+  (declare one-point! (FeetStorage * arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (one-point! store points i feet marks)
+    "Every foot of the point numbered i, with its marks and its report."
+    (let num = (.num store))
+    (let state = (.state store))
+    (let a = (arr:aref num n-ra))
+    (let b = (arr:aref num n-rb))
+    (unless (frame! store points i)
       (return (blank! i report-not-held feet marks)))
+    (let cosr = (arr:aref num n-cosr))
+    (let sinr = (arr:aref num n-sinr))
+    (let e0 = (arr:aref num n-e0))
+    (let m2 = (arr:aref num n-m2))
     ;; An origin for the search at which E is beyond its error by the most, and about which no foot lies.
     (arr:set! num n-origin 0.0d0)
     (arr:set! num n-most -1.0d0)
@@ -519,27 +565,19 @@
 
   ;; ---- The call -----------------------------------------------------------------------------
 
-  (declare feet! (FeetSearch * arr:LispArray F64 * arr:LispArray F64 * F64 * F64 * arr:LispArray F64
-                  * arr:LispArray UFix -> EllipseStatus))
-  (define (feet! search ellipse points step tie feet marks)
-    "For each point of the plane, every foot of it on the ellipse: into feet, twenty doubles a point, for up to four feet in increasing order of the angle, each its angle, a bound on the angle's error, its two coordinates and its distance from the point; and into marks, eight numbers a point: how many feet, the number of the nearest and of the farthest, a report, and the kind of each foot. ellipse is six doubles: the centre, the radius along the first axis, the radius along the second, and the cosine and the sine of the angle of the first axis from the x axis, taken as they are given. step is a tolerance on an angle and tie one on a distance. Any status but EllipseSuccess writes nothing. See docs/conic-ellipse.md."
-    (let store = (storage search))
+  (declare all-finite? (arr:LispArray F64 -> Boolean))
+  (define (all-finite? values)
+    (for ((k 0 (+ k 1))) :while (< k (arr:length values))
+      (unless (finite? (arr:aref values k))
+        (return False)))
+    True)
+
+  (declare load-ellipse! (FeetStorage * arr:LispArray F64 -> EllipseStatus))
+  (define (load-ellipse! store ellipse)
+    "The six numbers of an ellipse into their slots, or the status that refuses them."
     (let num = (.num store))
-    (when (or (unsafe-pointer-eq? feet ellipse) (unsafe-pointer-eq? feet points))
-      (throw (EllipseOutputAliased "The feet of an ellipse are written over the ellipse or the points.")))
-    (let (values count remainder) = (math:divMod (arr:length points) 2))
-    (unless (and (== (arr:length ellipse) 6)
-                 (zero? remainder)
-                 (lisp (-> Boolean) (feet marks count)
-                   (cl:and (cl:= (cl:length feet) (cl:* 20 count)) (cl:= (cl:length marks) (cl:* 8 count)))))
-      (return EllipseBadSize))
-    (unless (and (>= step 0.0d0) (finite? step) (>= tie 0.0d0) (finite? tie))
-      (return EllipseBadTolerance))
     (for ((k 0 (+ k 1))) :while (< k 6)
       (unless (finite? (arr:aref ellipse k))
-        (return EllipseNonFinite)))
-    (for ((k 0 (+ k 1))) :while (< k (arr:length points))
-      (unless (finite? (arr:aref points k))
         (return EllipseNonFinite)))
     (let a = (arr:aref ellipse 2))
     (let b = (arr:aref ellipse 3))
@@ -559,8 +597,416 @@
     (arr:set! num n-alpha (* (+ (* cosr cosr) (* sinr sinr)) (* (- a b) (+ a b))))
     (arr:set! num n-turned (+ (abs cosr) (abs sinr)))
     (arr:set! num n-speed (* (+ (abs cosr) (abs sinr)) (max a b)))
+    EllipseSuccess)
+
+  (declare feet! (FeetSearch * arr:LispArray F64 * arr:LispArray F64 * F64 * F64 * arr:LispArray F64
+                  * arr:LispArray UFix -> EllipseStatus))
+  (define (feet! search ellipse points step tie feet marks)
+    "For each point of the plane, every foot of it on the ellipse: into feet, twenty doubles a point, for up to four feet in increasing order of the angle, each its angle, a bound on the angle's error, its two coordinates and its distance from the point; and into marks, eight numbers a point: how many feet, the number of the nearest and of the farthest, a report, and the kind of each foot. ellipse is six doubles: the centre, the radius along the first axis, the radius along the second, and the cosine and the sine of the angle of the first axis from the x axis, taken as they are given. step is a tolerance on an angle and tie one on a distance. Any status but EllipseSuccess writes nothing. See docs/conic-ellipse.md."
+    (let store = (storage search))
+    (let num = (.num store))
+    (when (or (unsafe-pointer-eq? feet ellipse) (unsafe-pointer-eq? feet points))
+      (throw (EllipseOutputAliased "The feet of an ellipse are written over the ellipse or the points.")))
+    (let (values count remainder) = (math:divMod (arr:length points) 2))
+    (unless (and (== (arr:length ellipse) 6)
+                 (zero? remainder)
+                 (lisp (-> Boolean) (feet marks count)
+                   (cl:and (cl:= (cl:length feet) (cl:* 20 count)) (cl:= (cl:length marks) (cl:* 8 count)))))
+      (return EllipseBadSize))
+    (unless (and (>= step 0.0d0) (finite? step) (>= tie 0.0d0) (finite? tie))
+      (return EllipseBadTolerance))
+    (unless (all-finite? points)
+      (return EllipseNonFinite))
+    (let loaded = (load-ellipse! store ellipse))
+    (unless (== loaded EllipseSuccess)
+      (return loaded))
     (arr:set! num n-step step)
     (arr:set! num n-tie tie)
     (for ((i 0 (+ i 1))) :while (< i count)
       (one-point! store points i feet marks))
+    EllipseSuccess)
+
+  ;; ---- One foot, followed from where it was -------------------------------------------------
+
+  (declare held-foot UFix)
+  (define held-foot "The foot of the kind asked for on the stretch about the angle given: its angle, within its bound." 0)
+  (declare held-locus-end UFix)
+  (define held-locus-end "The stretch on which a foot of that kind can be ends before a foot is reached: the angle is that end, the fold, within its bound." 1)
+  (declare held-unresolved UFix)
+  (define held-unresolved "Neither could be shown with the work allowed, or by this arithmetic. Nothing is written but the report." 2)
+  (declare held-not-held UFix)
+  (define held-not-held "A quantity of the foot equation is too large to hold." 3)
+
+  (declare write-held! (FeetStorage * UFix * UFix * F64 * F64 * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (write-held! store i report angle bound out reports)
+    "The report of the point numbered i, and for a foot or an end its angle, the bound, the point of the ellipse there and its distance."
+    (let num = (.num store))
+    (arr:set! reports i report)
+    (cond
+      ((or (== report held-foot) (== report held-locus-end))
+       (let along = (* (arr:aref num n-ra) (cos angle)))
+       (let across = (* (arr:aref num n-rb) (sin angle)))
+       (arr:set! out (* 5 i) angle)
+       (arr:set! out (+ (* 5 i) 1) bound)
+       (arr:set! out (+ (* 5 i) 2)
+                 (+ (arr:aref num n-cx) (- (* (arr:aref num n-cosr) along) (* (arr:aref num n-sinr) across))))
+       (arr:set! out (+ (* 5 i) 3)
+                 (+ (arr:aref num n-cy) (+ (* (arr:aref num n-sinr) along) (* (arr:aref num n-cosr) across))))
+       (arr:set! out (+ (* 5 i) 4) (distance-at store angle)))
+      (True
+       (for ((k 0 (+ k 1))) :while (< k 5)
+         (arr:set! out (+ (* 5 i) k) math:nan)))))
+
+  (declare fold-end! (FeetStorage * UFix * F64 * Boolean * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (fold-end! store i angle first out reports)
+    "At an angle where the slope of E is not shown to have the sign of the kind: the end of the stretch, enclosed from the slope and its own rate of change, or unresolved. E and its two derivatives are in their slots."
+    (let num = (.num store))
+    (let e0 = (arr:aref num n-e0))
+    (let de = (arr:aref num n-de))
+    (let steep = (- (abs (arr:aref num n-dde)) (* 4.0d0 e0)))
+    (let reach = (* (/ (* 2.0d0 (+ (abs de) e0)) steep) kept-up))
+    (cond
+      ;; The slope has the wrong sign beyond its error at the angle given: the stretch does not hold it.
+      ((and first (> (abs de) (* e0 kept-up)))
+       (write-held! store i held-locus-end angle 0.0d0 out reports))
+      ;; The slope changes by at least half of steep for each unit of the angle within reach, and so
+      ;; passes through zero there.
+      ((and (> steep 0.0d0) (<= (* (* (arr:aref num n-m3) reach) kept-up) steep) (finite? reach))
+       (write-held! store i held-locus-end angle reach out reports))
+      (True
+       (write-held! store i held-unresolved angle 0.0d0 out reports))))
+
+  (declare one-held! (FeetStorage * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * UFix
+                      * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (one-held! store points froms kinds i out reports)
+    "The foot of the kind asked on the stretch about the angle given for the point numbered i, walked to in steps on each of which the slope of E is shown to keep its sign."
+    (let num = (.num store))
+    (let state = (.state store))
+    (unless (frame! store points i)
+      (return (write-held! store i held-not-held 0.0d0 0.0d0 out reports)))
+    (let e0 = (arr:aref num n-e0))
+    (let m3 = (arr:aref num n-m3))
+    ;; E falls through a least foot and rises through a greatest.
+    (let wanted = (if (== (arr:aref kinds i) kind-least) -1.0d0 1.0d0))
+    (arr:set! num n-at (arr:aref froms i))
+    (arr:set! state s-done 0)
+    (for ((pass 0 (+ pass 1))) :while (and (zero? (arr:aref state s-done)) (< pass (arr:aref state s-budget)))
+      (let at = (arr:aref num n-at))
+      (evaluate-second! store at)
+      (let e = (arr:aref num n-e))
+      (let de = (arr:aref num n-de))
+      (let dde = (arr:aref num n-dde))
+      (let gain = (- (abs de) e0))
+      (cond
+        ((not (> (* wanted de) (* e0 kept-up)))
+         (fold-end! store i at (zero? pass) out reports)
+         (arr:set! state s-done 1))
+        ((<= (abs e) (* e0 kept-up))
+         (write-held! store i held-foot at (* (/ (+ (abs e) e0) gain) kept-up) out reports)
+         (arr:set! state s-done 1))
+        (True
+         ;; The foot is at at - e / de. Toward it the slope can lose kappa for each unit of the angle,
+         ;; and its own rate changes by at most m3: within r it keeps its sign.
+         ;; By their signs and not by their product, which is the square of a length and can underflow.
+         (let toward = (if (== (> e 0.0d0) (> de 0.0d0)) -1.0d0 1.0d0))
+         (let kappa = (+ (if (< (* toward (* wanted dde)) 0.0d0) (abs dde) 0.0d0) (* 4.0d0 e0)))
+         ;; r = 2 gain / (kappa + sqrt(kappa^2 + 2 m3 gain)), with the root formed from its two parts scaled
+         ;; by the larger, so that no square of a product of lengths is taken.
+         (let part = (* (sqrt (* 2.0d0 m3)) (sqrt gain)))
+         (let larger = (max kappa part))
+         (let ratio = (/ (min kappa part) larger))
+         (let r = (* (/ (* 2.0d0 gain) (+ kappa (* (* larger (sqrt (+ 1.0d0 (* ratio ratio)))) kept-up))) kept-down))
+         (let h = (min (* 1.25d0 (/ (+ (abs e) e0) gain)) (* 0.5d0 r)))
+         (let next = (+ at (* toward h)))
+         (let lam = (* (- (- gain (* kappa h)) (* (* 0.5d0 m3) (* h h))) kept-down))
+         (cond
+           ((or (== next at) (not (> lam 0.0d0)) (not (finite? next)))
+            (write-held! store i held-unresolved at 0.0d0 out reports)
+            (arr:set! state s-done 1))
+           (True
+            (evaluate! store next)
+            (let e-next = (arr:aref num n-e))
+            (cond
+              ;; Still short of the foot, beyond the error: walk on.
+              ((and (> (abs e-next) (* e0 kept-up)) (== (> e-next 0.0d0) (> e 0.0d0)))
+               (arr:set! num n-at next))
+              ;; The foot is between the two, where E is monotone with slope at least lam.
+              (True
+               (arr:set! num n-bl (min at next))
+               (arr:set! num n-br (max at next))
+               (arr:set! num n-lam lam)
+               (narrow-angle! store (if (== (> e 0.0d0) (< at next)) 1.0d0 -1.0d0))
+               (write-held! store i held-foot (arr:aref num n-at) (arr:aref num n-bound) out reports)
+               (arr:set! state s-done 1))))))))
+    (when (zero? (arr:aref state s-done))
+      (write-held! store i held-unresolved 0.0d0 0.0d0 out reports)))
+
+  (declare held-foot! (FeetSearch * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix
+                       * F64 * arr:LispArray F64 * arr:LispArray UFix -> EllipseStatus))
+  (define (held-foot! search ellipse points froms kinds step out reports)
+    "For each point, the foot of the kind given, kind-least or kind-greatest, on the stretch of the ellipse about the angle given in froms on which a foot of that kind can be: into out, five doubles a point, its angle, not brought into one turn, a bound on the angle's error, the foot's two coordinates and its distance; and into reports whether it is a foot, the end of the stretch, or neither shown. The search's budget is the number of steps a walk may take. Any status but EllipseSuccess writes nothing. See docs/conic-ellipse.md."
+    (let store = (storage search))
+    (let num = (.num store))
+    (when (or (unsafe-pointer-eq? out ellipse) (unsafe-pointer-eq? out points) (unsafe-pointer-eq? out froms)
+              (unsafe-pointer-eq? reports kinds))
+      (throw (EllipseOutputAliased "A foot followed is written over the ellipse, the points, the angles or the kinds.")))
+    (let (values count remainder) = (math:divMod (arr:length points) 2))
+    (unless (and (== (arr:length ellipse) 6)
+                 (zero? remainder)
+                 (== (arr:length froms) count)
+                 (== (arr:length kinds) count)
+                 (== (arr:length reports) count)
+                 (lisp (-> Boolean) (out count) (cl:= (cl:length out) (cl:* 5 count))))
+      (return EllipseBadSize))
+    (unless (and (>= step 0.0d0) (finite? step))
+      (return EllipseBadTolerance))
+    (unless (all-finite? points)
+      (return EllipseNonFinite))
+    (unless (all-finite? froms)
+      (return EllipseNonFinite))
+    (for ((k 0 (+ k 1))) :while (< k count)
+      (unless (or (== (arr:aref kinds k) kind-least) (== (arr:aref kinds k) kind-greatest))
+        (return EllipseBadKind)))
+    (let loaded = (load-ellipse! store ellipse))
+    (unless (== loaded EllipseSuccess)
+      (return loaded))
+    (arr:set! num n-step step)
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (one-held! store points froms kinds i out reports))
+    EllipseSuccess)
+
+  ;; ---- One foot, followed along a segment of states -----------------------------------------
+
+  (declare follow-foot UFix)
+  (define follow-foot "A foot of the kind persists at every state of the segment, continuously, from the angle given to the angle written." 0)
+  (declare follow-not-certified UFix)
+  (define follow-not-certified "That could not be shown with the work allowed. It is not shown that the foot is lost. Nothing is written but the report." 1)
+  (declare follow-not-held UFix)
+  (define follow-not-held "A quantity of the foot equation is too large to hold at some state of the segment." 2)
+
+  (inline)
+  (declare blended (F64 * F64 * F64 -> F64))
+  (define (blended first second tau)
+    "The number a part tau of the way from the first to the second, and the second itself at the end."
+    (if (>= tau 1.0d0) second (+ first (* tau (- second first)))))
+
+  (inline)
+  (declare middle-of (F64 * F64 -> F64))
+  (define (middle-of low high) (+ (* 0.5d0 low) (* 0.5d0 high)))
+
+  (inline)
+  (declare radius-of (F64 * F64 -> F64))
+  (define (radius-of low high)
+    "Above half the difference of two numbers computed a few roundings from the ends of a range, by enough to hold the range."
+    (+ (+ (* 0.5d0 (abs (- high low))) (* #.(cl:scale-float 1d0 -49) (+ (abs low) (abs high)))) tiny))
+
+  (inline)
+  (declare product-radius (F64 * F64 * F64 * F64 -> F64))
+  (define (product-radius m r n s)
+    "The radius of a product of two numbers each within its radius of its middle, with the rounding of the middles' product."
+    (+ (+ (+ (* (abs m) s) (* (abs n) r)) (* r s)) (* #.(cl:scale-float 1d0 -50) (abs (* m n)))))
+
+  (declare load-state! (FeetStorage * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                        * UFix * F64 -> Boolean))
+  (define (load-state! store from to points-from points-to i tau)
+    "The ellipse and the point numbered i a part tau of the way along the segment, with the coefficients of the foot equation there. False where they cannot be held."
+    (let between = (.between store))
+    (let spot = (.spot store))
+    (for ((k 0 (+ k 1))) :while (< k 6)
+      (arr:set! between k (blended (arr:aref from k) (arr:aref to k) tau)))
+    (arr:set! spot 0 (blended (arr:aref points-from (* 2 i)) (arr:aref points-to (* 2 i)) tau))
+    (arr:set! spot 1 (blended (arr:aref points-from (+ (* 2 i) 1)) (arr:aref points-to (+ (* 2 i) 1)) tau))
+    (and (== (load-ellipse! store between) EllipseSuccess)
+         (frame! store spot 0)))
+
+  (declare spread! (FeetStorage * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                    * UFix * F64 * F64 -> Void))
+  (define (spread! store from to points-from points-to i tau next)
+    "Over every state from tau to next: into n-spread, by how much the three coefficients of the foot equation together can differ from those loaded, which are of the state at tau; and into n-m2seg a bound of the equation's second derivative."
+    (let num = (.num store))
+    (let cx-a = (blended (arr:aref from 0) (arr:aref to 0) tau))
+    (let cx-b = (blended (arr:aref from 0) (arr:aref to 0) next))
+    (let cy-a = (blended (arr:aref from 1) (arr:aref to 1) tau))
+    (let cy-b = (blended (arr:aref from 1) (arr:aref to 1) next))
+    (let ra-a = (blended (arr:aref from 2) (arr:aref to 2) tau))
+    (let ra-b = (blended (arr:aref from 2) (arr:aref to 2) next))
+    (let rb-a = (blended (arr:aref from 3) (arr:aref to 3) tau))
+    (let rb-b = (blended (arr:aref from 3) (arr:aref to 3) next))
+    (let c-a = (blended (arr:aref from 4) (arr:aref to 4) tau))
+    (let c-b = (blended (arr:aref from 4) (arr:aref to 4) next))
+    (let s-a = (blended (arr:aref from 5) (arr:aref to 5) tau))
+    (let s-b = (blended (arr:aref from 5) (arr:aref to 5) next))
+    (let x-a = (blended (arr:aref points-from (* 2 i)) (arr:aref points-to (* 2 i)) tau))
+    (let x-b = (blended (arr:aref points-from (* 2 i)) (arr:aref points-to (* 2 i)) next))
+    (let y-a = (blended (arr:aref points-from (+ (* 2 i) 1)) (arr:aref points-to (+ (* 2 i) 1)) tau))
+    (let y-b = (blended (arr:aref points-from (+ (* 2 i) 1)) (arr:aref points-to (+ (* 2 i) 1)) next))
+    ;; Each number as a middle and a radius that hold it over the stretch.
+    (let ma = (middle-of ra-a ra-b))
+    (let qa = (radius-of ra-a ra-b))
+    (let mb = (middle-of rb-a rb-b))
+    (let qb = (radius-of rb-a rb-b))
+    (let mc = (middle-of c-a c-b))
+    (let qc = (radius-of c-a c-b))
+    (let ms = (middle-of s-a s-b))
+    (let qs = (radius-of s-a s-b))
+    (let mpx = (- (middle-of x-a x-b) (middle-of cx-a cx-b)))
+    (let qpx = (+ (+ (radius-of x-a x-b) (radius-of cx-a cx-b)) (* #.(cl:scale-float 1d0 -50) (abs mpx))))
+    (let mpy = (- (middle-of y-a y-b) (middle-of cy-a cy-b)))
+    (let qpy = (+ (+ (radius-of y-a y-b) (radius-of cy-a cy-b)) (* #.(cl:scale-float 1d0 -50) (abs mpy))))
+    ;; k = c^2 + s^2, and (a - b)(a + b), and alpha their product.
+    (let mk = (+ (* mc mc) (* ms ms)))
+    (let qk = (+ (product-radius mc qc mc qc) (product-radius ms qs ms qs)))
+    (let mless = (- ma mb))
+    (let mmore = (+ ma mb))
+    (let qab = (+ (+ qa qb) (* #.(cl:scale-float 1d0 -50) (+ (abs ma) (abs mb)))))
+    (let mdab = (* mless mmore))
+    (let qdab = (product-radius mless qab mmore qab))
+    (let malpha = (* mk mdab))
+    (let qalpha = (product-radius mk qk mdab qdab))
+    ;; The point turned back by the pair, and beta and gamma.
+    (let mx0 = (+ (* mc mpx) (* ms mpy)))
+    (let qx0 = (+ (product-radius mc qc mpx qpx) (product-radius ms qs mpy qpy)))
+    (let my0 = (- (* mc mpy) (* ms mpx)))
+    (let qy0 = (+ (product-radius mc qc mpy qpy) (product-radius ms qs mpx qpx)))
+    (let mbeta = (* ma mx0))
+    (let qbeta = (product-radius ma qa mx0 qx0))
+    (let mgamma = (* mb my0))
+    (let qgamma = (product-radius mb qb my0 qy0))
+    (arr:set! num n-spread
+              (* (+ (+ (+ (abs (- malpha (arr:aref num n-alpha))) qalpha)
+                       (+ (abs (- mbeta (arr:aref num n-beta))) qbeta))
+                    (+ (abs (- mgamma (arr:aref num n-gamma))) qgamma))
+                 kept-up))
+    (arr:set! num n-m2seg
+              (* (+ (+ (* 2.0d0 (+ (abs malpha) qalpha)) (+ (abs mbeta) qbeta)) (+ (abs mgamma) qgamma)) kept-up)))
+
+  (declare follow-none! (UFix * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (follow-none! i report out reports)
+    (for ((k 0 (+ k 1))) :while (< k 5)
+      (arr:set! out (+ (* 5 i) k) math:nan))
+    (arr:set! reports i report))
+
+  (declare one-follow! (FeetStorage * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                        * arr:LispArray F64 * arr:LispArray UFix * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (one-follow! store from to points-from points-to angles kinds i out reports)
+    "The foot of the point numbered i followed from the first state to the second, in stretches on each of which one foot of the kind is shown to persist in a window of angles about the last one found."
+    (let num = (.num store))
+    (let state = (.state store))
+    (let wanted = (if (== (arr:aref kinds i) kind-least) -1.0d0 1.0d0))
+    ;; The foot at the first state is the one-state call's, from the angle given. Its five numbers
+    ;; and its report are written where this call's own will be.
+    (unless (== (load-ellipse! store from) EllipseSuccess)
+      (return (follow-none! i follow-not-held out reports)))
+    (one-held! store points-from angles kinds i out reports)
+    (unless (== (arr:aref reports i) held-foot)
+      (return (follow-none! i (if (== (arr:aref reports i) held-not-held) follow-not-held follow-not-certified)
+                            out reports)))
+    (arr:set! num n-tau 0.0d0)
+    (arr:set! num n-delta 1.0d0)
+    (arr:set! num n-at (arr:aref out (* 5 i)))
+    (arr:set! state s-done 0)
+    (arr:set! state s-halved 0)
+    (for ((pass 0 (+ pass 1))) :while (and (zero? (arr:aref state s-done)) (< pass (arr:aref state s-budget)))
+      (let tau = (arr:aref num n-tau))
+      (let delta = (arr:aref num n-delta))
+      (let next = (if (>= (+ tau delta) 1.0d0) 1.0d0 (+ tau delta)))
+      (let at = (arr:aref num n-at))
+      (cond
+        ((not (load-state! store from to points-from points-to i tau))
+         (follow-none! i follow-not-held out reports)
+         (arr:set! state s-done 1))
+        (True
+         (evaluate! store at)
+         (let e = (arr:aref num n-e))
+         (let de = (arr:aref num n-de))
+         (let e0 = (arr:aref num n-e0))
+         (spread! store from to points-from points-to i tau next)
+         (let spread = (arr:aref num n-spread))
+         (let m2seg = (+ (arr:aref num n-m2seg) (* 2.0d0 e0)))
+         ;; Over the stretch and a window of half-width rho about the angle, the slope keeps the
+         ;; kind's sign and is at least half of gain; and the equation, within short of zero at the
+         ;; angle, has opposite signs at the window's two ends.
+         (let gain = (- (- (* wanted de) e0) spread))
+         (let rho = (* (/ gain (* 2.0d0 m2seg)) kept-down))
+         (let lam = (* (* 0.5d0 gain) kept-down))
+         (let short = (* (+ (+ (abs e) e0) spread) kept-up))
+         (cond
+           ((and (> gain 0.0d0) (finite? rho) (finite? short) (> (* rho lam) short) (> next tau))
+            ;; One foot persists in the window: find it at the stretch's end.
+            (cond
+              ((not (load-state! store from to points-from points-to i next))
+               (follow-none! i follow-not-held out reports)
+               (arr:set! state s-done 1))
+              (True
+               (arr:set! num n-bl (- at rho))
+               (arr:set! num n-br (+ at rho))
+               (arr:set! num n-lam lam)
+               (narrow-angle! store (negate wanted))
+               (arr:set! num n-tau next)
+               (arr:set! num n-delta (* 2.0d0 delta))
+               (arr:set! state s-halved 0)
+               (when (>= next 1.0d0)
+                 (write-held! store i follow-foot (arr:aref num n-at) (arr:aref num n-bound) out reports)
+                 (arr:set! state s-done 1)))))
+           ((and (< (arr:aref state s-halved) (arr:aref state s-depth)) (finite? spread))
+            (arr:set! num n-delta (* 0.5d0 delta))
+            (arr:set! state s-halved (+ (arr:aref state s-halved) 1)))
+           (True
+            (follow-none! i (if (finite? spread) follow-not-certified follow-not-held) out reports)
+            (arr:set! state s-done 1))))))
+    (when (zero? (arr:aref state s-done))
+      (follow-none! i follow-not-certified out reports)))
+
+  (declare pair-through-zero? (arr:LispArray F64 * arr:LispArray F64 -> Boolean))
+  (define (pair-through-zero? from to)
+    "Whether the cosine and sine, blended from one ellipse to the other, come within the arithmetic's reach of both being zero somewhere on the way."
+    (let c = (arr:aref from 4))
+    (let s = (arr:aref from 5))
+    (let dc = (- (arr:aref to 4) c))
+    (let ds = (- (arr:aref to 5) s))
+    (let across = (+ (* dc dc) (* ds ds)))
+    (let along = (if (zero? across) 0.0d0 (max 0.0d0 (min 1.0d0 (/ (negate (+ (* c dc) (* s ds))) across)))))
+    (let u = (+ c (* along dc)))
+    (let v = (+ s (* along ds)))
+    (let most = (max (+ (* c c) (* s s)) (+ (* (arr:aref to 4) (arr:aref to 4)) (* (arr:aref to 5) (arr:aref to 5)))))
+    (not (> (+ (* u u) (* v v)) (* margin most))))
+
+  (declare follow-foot! (FeetSearch * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                         * arr:LispArray F64 * arr:LispArray UFix * F64 * arr:LispArray F64 * arr:LispArray UFix
+                         -> EllipseStatus))
+  (define (follow-foot! search from to points-from points-to angles kinds step out reports)
+    "For each point, a foot followed along a segment of states: the ellipse from one to another, six numbers each blended in proportion, and the point from points-from to points-to the same way. angles holds the foot's angle at the first state and kinds its kind. Into out, five doubles a point: the angle of the same foot at the second state, not brought into one turn, a bound on its error, its two coordinates and its distance there; and into reports whether a foot of the kind is shown to persist at every state on the way. The search's depth is how often a stretch of the segment may be halved, and its budget how many stretches may be tried. Any status but EllipseSuccess writes nothing. See docs/conic-ellipse.md."
+    (let store = (storage search))
+    (let num = (.num store))
+    (when (or (unsafe-pointer-eq? out from) (unsafe-pointer-eq? out to) (unsafe-pointer-eq? out points-from)
+              (unsafe-pointer-eq? out points-to) (unsafe-pointer-eq? out angles) (unsafe-pointer-eq? reports kinds))
+      (throw (EllipseOutputAliased "A foot followed along a segment is written over one of the call's inputs.")))
+    (let (values count remainder) = (math:divMod (arr:length points-from) 2))
+    (unless (and (== (arr:length from) 6)
+                 (== (arr:length to) 6)
+                 (zero? remainder)
+                 (== (arr:length points-to) (arr:length points-from))
+                 (== (arr:length angles) count)
+                 (== (arr:length kinds) count)
+                 (== (arr:length reports) count)
+                 (lisp (-> Boolean) (out count) (cl:= (cl:length out) (cl:* 5 count))))
+      (return EllipseBadSize))
+    (unless (and (>= step 0.0d0) (finite? step))
+      (return EllipseBadTolerance))
+    (unless (and (all-finite? points-from) (all-finite? points-to) (all-finite? angles))
+      (return EllipseNonFinite))
+    (for ((k 0 (+ k 1))) :while (< k count)
+      (unless (or (== (arr:aref kinds k) kind-least) (== (arr:aref kinds k) kind-greatest))
+        (return EllipseBadKind)))
+    (let first = (load-ellipse! store from))
+    (unless (== first EllipseSuccess)
+      (return first))
+    (let second = (load-ellipse! store to))
+    (unless (== second EllipseSuccess)
+      (return second))
+    (when (pair-through-zero? from to)
+      (return EllipseBadRotation))
+    (arr:set! num n-step step)
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (one-follow! store from to points-from points-to angles kinds i out reports))
     EllipseSuccess))

@@ -10,6 +10,7 @@
   (run-spline-nearest-tests)
   (run-foot-derivative-tests)
   (run-conic-ellipse-tests)
+  (run-held-foot-tests)
   (run-aliasing-tests)
   (run-scale-sweep-tests)
   (run-package-tests)

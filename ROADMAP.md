@@ -13,8 +13,8 @@ has the order of what follows. That consumer has reviewed batch 3 too and found 
 defect. The
 derivatives of the nearest parameter are built in batch 4 ([its record](docs/batch4.md)) and
 wait for that consumer's review, as do [the feet of a point on an ellipse](docs/conic-ellipse.md),
-built in batch 5 ([its record](docs/batch5.md)). Next are a foot followed along its branch,
-the derivatives of a foot, the parabola and the ends of a spline, in the order the plan gives.
+built in batch 5 ([its record](docs/batch5.md)), and a foot followed from where it was, in
+batch 6 ([its record](docs/batch6.md)). Next are the derivatives of a foot, the parabola and the ends of a spline, in the order the plan gives.
 
 ## Before a first module
 

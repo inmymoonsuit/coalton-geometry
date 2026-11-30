@@ -1,7 +1,7 @@
 (cl:defpackage #:coalton-geometry/tests/conic-ellipse-callers
   (:use #:coalton #:coalton-prelude)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:ellipse #:coalton-geometry/conic/ellipse))
-  (:export #:feet-code #:feet-loop))
+  (:export #:feet-code #:feet-loop #:held-code #:held-loop #:follow-code #:follow-loop))
 (cl:in-package #:coalton-geometry/tests/conic-ellipse-callers)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -16,7 +16,8 @@
       ((ellipse:EllipseBadTolerance) 2)
       ((ellipse:EllipseNonFinite) 3)
       ((ellipse:EllipseBadRadius) 4)
-      ((ellipse:EllipseBadRotation) 5)))
+      ((ellipse:EllipseBadRotation) 5)
+      ((ellipse:EllipseBadKind) 6)))
 
   (declare feet-code (ellipse:FeetSearch * arr:LispArray F64 * arr:LispArray F64 * F64 * F64 * arr:LispArray F64
                       * arr:LispArray UFix -> UFix))
@@ -34,4 +35,44 @@
     "count calls of feet!. The calls that do not succeed are counted into tally[0]."
     (for () :repeat count
       (unless (== (ellipse:feet! search conic points step tie feet marks) ellipse:EllipseSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare held-code (ellipse:FeetSearch * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                      * arr:LispArray UFix * F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (held-code search conic points froms kinds step out reports)
+    "The status of held-foot! as a number, or 108 for an output that is an input, and 199 for any other error."
+    (catch (status-code (ellipse:held-foot! search conic points froms kinds step out reports))
+      ((the ellipse:EllipseError problem)
+       (match problem
+         ((ellipse:EllipseOutputAliased _) 108)))
+      (_ 199)))
+
+  (declare held-loop (ellipse:FeetSearch * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                      * arr:LispArray UFix * F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix
+                      -> Void))
+  (define (held-loop search conic points froms kinds step out reports tally count)
+    "count calls of held-foot!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (ellipse:held-foot! search conic points froms kinds step out reports) ellipse:EllipseSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare follow-code (ellipse:FeetSearch * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                        * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * F64 * arr:LispArray F64
+                        * arr:LispArray UFix -> UFix))
+  (define (follow-code search from to points-from points-to angles kinds step out reports)
+    "The status of follow-foot! as a number, or 108 for an output that is an input, and 199 for any other error."
+    (catch (status-code (ellipse:follow-foot! search from to points-from points-to angles kinds step out reports))
+      ((the ellipse:EllipseError problem)
+       (match problem
+         ((ellipse:EllipseOutputAliased _) 108)))
+      (_ 199)))
+
+  (declare follow-loop (ellipse:FeetSearch * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                        * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * F64 * arr:LispArray F64
+                        * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (follow-loop search from to points-from points-to angles kinds step out reports tally count)
+    "count calls of follow-foot!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (ellipse:follow-foot! search from to points-from points-to angles kinds step out reports)
+                  ellipse:EllipseSuccess)
         (arr:set! tally 0 (+ (arr:aref tally 0) 1))))))

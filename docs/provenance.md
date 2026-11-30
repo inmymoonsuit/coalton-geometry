@@ -110,7 +110,10 @@ this library's: the two tests of an arc from Taylor's theorem with the closed bo
 second derivative, the blocks of arcs on which the equation is monotone, the bound of a
 foot's angle from the least slope of its block, the origin about which no foot lies, and
 the treatment of an arc that cannot be resolved, and the form of the equation for a cosine
-and a sine that are not of one angle. All of it is derived in
+and a sine that are not of one angle. So are the two calls that follow a foot: the walk in
+steps on which the slope keeps its sign, the enclosure of a fold, and the stretches of a
+segment of states with the coefficients held by a middle and a radius. The consumer
+described the behaviour it needs in words; its own implementation was not read. All of it is derived in
 [the contract](conic-ellipse.md), as the spline search's was in its own.
 
 ## What was carried over

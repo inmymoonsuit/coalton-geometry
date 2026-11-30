@@ -1,7 +1,8 @@
 # The feet of a point on an ellipse
 
-**State: `make-feet-search` and `feet!` are built in batch 5, 2026-11-29.**
-[The record](batch5.md) has what was measured. The interface is the one settled with the
+**State: `make-feet-search` and `feet!` are built in batch 5, and `held-foot!` and
+`follow-foot!` in batch 6, both 2026-11-29.** [Batch 5's record](batch5.md) and
+[batch 6's](batch6.md) have what was measured. The interface is the one settled with the
 first consumer, [at the end](#settled-with-the-first-consumer); the code waits for its
 review.
 
@@ -240,10 +241,111 @@ arc can be, and `U_max` the greatest.
 
 ## What it does not do
 
-- **It does not take a hint.** Each point is searched from nothing. The foot continued
-  along a branch from where it was is the next batch.
+- **`feet!` does not take a hint.** Each point is searched from nothing.
+  [A foot followed from where it was](#a-foot-followed-from-where-it-was) is two calls of
+  its own.
 - **It does not differentiate.** The derivatives of a foot's angle are a batch after.
 - **It treats no hyperbola or parabola.**
+
+## A foot followed from where it was
+
+A caller that holds one foot of a point, and moves the point or the ellipse a little, wants
+that foot again and not whichever is now nearest. Two calls give it, on the same
+`FeetSearch`. Both take a **kind** for each point, `kind-least` or `kind-greatest`, and both
+take and return **angles that are not brought into one turn**: an answer is continuous with
+the angle given, however many turns that is from zero.
+
+Write `w` for the sign the slope `E'` has at a foot of the kind: below zero at a least foot,
+above at a greatest. The **stretch** of an angle is the largest interval about it on which
+`E'` has that sign throughout. `E` is monotone on a stretch, so a stretch holds at most one
+foot, and it ends at a **fold**, an angle where `E'` is zero.
+
+### From one state
+
+`held-foot!(search, ellipse, points, froms, kinds, step, out, reports) -> EllipseStatus`
+
+For each point, from the angle `froms[i]`: the foot of the kind on that angle's stretch.
+`out` is five doubles a point, the angle, a bound on its error, the foot's two coordinates
+and its distance; `reports` one number:
+
+| | | |
+| --- | --- | --- |
+| 0 | `held-foot` | The foot of the stretch: a root of the kind is within the bound of the angle, and from the angle given to it `E'` keeps the kind's sign |
+| 1 | `held-locus-end` | The stretch has no foot on the side the equation points to. The angle written is the stretch's end on that side, the fold, within the bound. **Where `E'` has the other sign at the angle given, beyond its error, there is no stretch: the angle written is the angle given and the bound is zero** |
+| 2 | `held-unresolved` | Neither could be shown: the walk spent the search's budget of steps, or `E'` is within its error of zero where its own rate of change is too, as at a cusp of the evolute, where a fold cannot be enclosed. Nothing but the report is written |
+| 3 | `held-not-held` | A quantity of the equation is too large to hold |
+
+**How.** At an angle `t` with `w E'(t) > e0`, the foot is on the side `E` falls toward zero.
+On that side `E'` can lose `κ = |E''(t)| + 4 e0` for each unit of the angle where `E''`
+carries it toward zero, and `4 e0` where it does not, and `E''` itself changes by at most
+`M3 = 4|α| + |β| + |γ|` for each unit; so `E'` keeps its sign for
+
+    r  =  2 g / (κ + √(κ² + 2 M3 g)),      g = |E'(t)| - e0
+
+The walk steps by the smaller of half of `r` and a little more than Newton's step. Where
+`E` has changed sign at the new angle, or is within its error of zero, the foot is between
+the two and is found as [a block's foot](#how-the-feet-are-found) is, with the least slope
+`g - κ h - M3 h² / 2` of a step `h`. Where it has not, the walk goes on from there. Where
+`w E'` is no longer above `e0`, the fold is enclosed: with `q = |E''| - 4 e0` above zero and
+`ρ = 2 (|E'| + e0) / q` so small that `M3 ρ ≤ q`, `E'` changes by at least `ρ q / 2` over
+`ρ` and so passes through zero within `ρ` of the angle; and otherwise the point is
+unresolved. `E'` and `E''` are computed to within `e0` and `4 e0`.
+
+The direction is taken from the signs of `E` and `E'` and not from their product, which is
+the square of a length and underflows at small scales: the scale sweep found that.
+
+### Along a segment of states
+
+`follow-foot!(search, from, to, points-from, points-to, angles, kinds, step, out, reports) -> EllipseStatus`
+
+Two ellipses and, for each point, two positions. **The path between them is linear in all
+eight numbers**: the centre, the two radii, the cosine and the sine, and the point's two
+coordinates are each blended in proportion, `q(τ) = q_from + τ (q_to - q_from)` for `τ`
+from 0 to 1. The cosine and sine are blended as two numbers, not as an angle, so the pair
+is in general shorter than one on the way; the ellipse at each `τ` is the one its six
+numbers give. `angles[i]` is the angle of the point's foot at the first state.
+
+| | | |
+| --- | --- | --- |
+| 0 | `follow-foot` | At every state of the path there is a foot of the kind, moving continuously, from the foot at the first state to the one written for the second: its angle, the bound, its coordinates and its distance at the second state |
+| 1 | `follow-not-certified` | That was not shown. **It is not a finding that the foot is lost**: the caller asks `held-foot!` at the second state. Nothing but the report is written |
+| 2 | `follow-not-held` | A quantity is too large to hold at some state |
+
+**The foot at the first state is `held-foot!`'s answer there from `angles[i]`.** Where that
+is not a foot, the report is `follow-not-certified`.
+
+**How.** The path is taken in stretches from `τ` to `τ'`. Each of the eight numbers is held,
+over a stretch, by its middle and a radius; the coefficients `α`, `β`, `γ` are formed from
+those by the rule that a product of two such numbers is within `|m| s + |n| r + r s` of the
+product of the middles, with the rounding of each step added. That gives `Δ`, by how much
+the three coefficients together can differ over the stretch from those at `τ`, and a bound
+`M2*` of `E''` for every state of the stretch. With `e` and `E'` computed at the foot `θ` of
+state `τ`:
+
+    g  =  w E'(θ) - e0 - Δ        ρ  =  g / (2 M2*)        λ  =  g / 2
+
+For every state of the stretch and every angle within `ρ` of `θ`, `w E'` is at least `λ`;
+and `E` is within `|e| + e0 + Δ` of zero at `θ`, so that where
+
+    ρ λ  >  |e| + e0 + Δ
+
+it has opposite signs at `θ - ρ` and `θ + ρ` for every state of the stretch. One foot of
+the kind then lies in that window at every state, and by the implicit function theorem it
+moves continuously. The foot at `τ'` is found in the window, and the next stretch starts
+from it, twice as long. A stretch that fails the test is halved, up to the search's `depth`
+times; the search's `budget` is the number of stretches that may be tried.
+
+**A blended pair that comes within the arithmetic's reach of zero is refused**, with
+`EllipseBadRotation`: where the least squared length of the pair on the way is not above
+`2^-40` of the greater of its two ends'. An ellipse turned through a half turn between the
+two states is such a segment; a caller follows it in two.
+
+### Outcomes of the two calls
+
+As `feet!`'s, with `EllipseBadKind` for a kind that is neither of the two, asked after the
+values are found finite and before the ellipse's radii. An angle given that is not finite is
+`EllipseNonFinite`. `out` that is the ellipse, the points or the angles, and `reports` that
+is `kinds`, are `EllipseOutputAliased`. Nothing is allocated.
 
 ## Cost
 
@@ -282,6 +384,10 @@ Asked on 2026-11-29 and answered the same day:
    commit.
 3. **No order of the radii**, and a circle with its centre reported.
 4. **Batched**, with nothing allocated. The consumer mostly calls it with one point.
+6. **The two calls that follow a foot** were described by the consumer and agreed as built:
+   the kind in place of its own word for it; an end reported at the angle given where the
+   slope has the other sign there; the follow started from the one-state answer; and a cusp
+   left unresolved, which it accepts as the safer side.
 5. **A report for each point, not a refusal**, near the evolute: the feet that are certain,
    with the count marked as at least that, and the nearest or the farthest unmarked where
    the pair that is merging could be it. The cusps come under the same rule.

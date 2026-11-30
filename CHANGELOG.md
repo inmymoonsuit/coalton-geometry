@@ -2,6 +2,16 @@
 
 Changes a caller can meet.
 
+## 0.6.0 — 2026-11-29
+
+Two calls in `coalton-geometry/conic/ellipse` that follow one foot instead of finding all:
+`held-foot!`, from an angle, the foot of a given kind on that angle's stretch, or the fold
+where the stretch ends; and `follow-foot!`, along a straight segment from one ellipse and
+point to another, the same foot at the end where it is shown to persist at every state on
+the way. Angles are not brought into one turn. New status `EllipseBadKind`.
+[The contract](docs/conic-ellipse.md#a-foot-followed-from-where-it-was) and
+[batch 6's record](docs/batch6.md) have the rest. `feet!` is unchanged.
+
 ## 0.5.0 — 2026-11-29
 
 New package `coalton-geometry/conic/ellipse`: `make-feet-search`, with a depth and a budget,

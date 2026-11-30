@@ -203,7 +203,24 @@ expected of each pair that can be one array. An entry of (key :exempt reason) ha
          (lambda () (list (doubles 0d0 0d0 5d0 2d0 0.8d0 0.6d0) (doubles) (doubles) (indices)))
          (let ((search (ellipse:make-feet-search 44 600)))
            (lambda (a) (ec:feet-code search (first a) (second a) 0d0 0d0 (third a) (fourth a))))
-         '(((1 2) :refused)))))
+         '(((1 2) :refused)))
+   ;; One point: its angle and its five numbers have no length in common with anything, and the
+   ;; kinds and the reports have one entry each, of which one is written.
+   (list "coalton-geometry/conic/ellipse:held-foot!"
+         (lambda () (list (doubles 0d0 0d0 5d0 2d0 0.8d0 0.6d0) (doubles 6d0 3d0) (doubles 0.5d0) (indices 1)
+                          (doubles 0d0 0d0 0d0 0d0 0d0) (indices 9)))
+         (let ((search (ellipse:make-feet-search 44 600)))
+           (lambda (a) (ec:held-code search (first a) (second a) (third a) (fourth a) 0d0 (fifth a) (sixth a))))
+         '(((3 5) :refused)))
+   ;; A segment of no length, so that the two ellipses and the two points may be one array each and
+   ;; are only read; the kinds and the reports have one entry each, of which one is written.
+   (list "coalton-geometry/conic/ellipse:follow-foot!"
+         (lambda () (list (doubles 0d0 0d0 5d0 2d0 1d0 0d0) (doubles 0d0 0d0 5d0 2d0 1d0 0d0) (doubles 6d0 3d0)
+                          (doubles 6d0 3d0) (doubles 0.484d0) (indices 1) (doubles 0d0 0d0 0d0 0d0 0d0) (indices 9)))
+         (let ((search (ellipse:make-feet-search 44 600)))
+           (lambda (a) (ec:follow-code search (first a) (second a) (third a) (fourth a) (fifth a) (sixth a) 0d0
+                                       (seventh a) (eighth a))))
+         '(((0 1) :same) ((2 3) :same) ((5 7) :refused)))))
 
 (defun alias-missing (inventory keys)
   "Members of the inventory the roster does not name, and names in the roster that are not members."
