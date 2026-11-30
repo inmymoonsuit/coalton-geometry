@@ -1,7 +1,7 @@
 ;;; The packages of coalton-geometry, as data. A caller uses the public ones and no other.
 ;;; tests/packages.lisp holds this file to the sources and to the system's version.
 (:library "coalton-geometry"
- :version "0.15.0"
+ :version "0.15.1"
  :public ("coalton-geometry/conic/ellipse"
           "coalton-geometry/conic/parabola"
           "coalton-geometry/measure"

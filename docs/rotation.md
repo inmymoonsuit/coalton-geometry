@@ -423,7 +423,7 @@ it so for one rotation in nine that has no swing: a caller may take an arccosine
   one held is the same. A quaternion or an axis of another length gives the same answer to
   the promise below, and bit for bit where the lengths differ by a power of two.
 - **Followed, not wrapped.** The angle written is within a half turn of the angle held,
-  whatever that is. A caller that gives back each answer as the next call's `held` gets an
+  for an angle held below `2^50` turns. A caller that gives back each answer as the next call's `held` gets an
   angle that is continuous as the hinge turns, through any number of turns. **The
   candidate written is the one nearest the angle held, but where the angle held is within
   the angle's own bound of a half turn from two candidates**, the first part of the
@@ -436,9 +436,14 @@ it so for one rotation in nine that has no swing: a caller may take an arccosine
 - **An answer cannot be written over the angle held**: it is two doubles a rotation and
   the angle held is one. A caller that follows a batch copies every second number.
 
-- **Past `2^52` turns an angle held is not an angle.** Doubles are then more than a turn
-  apart, and the answer is the angle held to its last place or two. The promise below says
-  so in its second part.
+- **From `2^50` turns an angle held is not an angle.** Doubles are then a half turn apart
+  and more: the answer is within `2^-51` of itself of the nearest candidate, and from
+  `2^52` turns it is the angle held to its last place or two. Which candidate is nearest
+  is not to be had there, and the count of turns is mended only below `2^52` of them. The
+  promise below says so in its second part. *As written first*, this said "past `2^52`
+  turns" and "whatever that is" of the angle held; the review of `angle-about!`, which
+  follows its angle by this code, measured an answer four radians from the angle held at
+  `2^52` turns less one, inside the bound and outside the words.
 
 `reports` is one number a rotation:
 

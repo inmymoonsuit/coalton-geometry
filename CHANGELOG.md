@@ -2,6 +2,20 @@
 
 Changes a caller can meet.
 
+## 0.15.1 — 2026-11-30
+
+The angles, after their review. [The review](docs/review15.md) is kept as written, and
+[the answers](docs/batch15a.md) say what each finding changed.
+
+- **`angle-about!` never writes an angle that is no number under `measure-given`.** 0.15.0
+  could, for a direction within about `2^-158` of its axis that was not the axis's own to
+  the last place. Such a direction is now reported as along the axis.
+- **`angle!` writes each gradient that is a number.** 0.15.0 withheld both where one was
+  past the top of the format.
+- The contracts of `twist!` and `angle-about!` say that the nearest candidate is to be had
+  for an angle held below `2^50` turns, where they said `2^52`. No number written changed
+  for that.
+
 ## 0.15.0 — 2026-11-30
 
 New calls in `coalton-geometry/measure`: `angle!`, the angle between two directions, with

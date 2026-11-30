@@ -63,8 +63,10 @@ direction's length and the sine as written, and half the smallest number."
                         (assert (measure-nans-p out base 1 7) () "~A, ~D: ~A, and a gradient is written: ~S." label i what
                                 (subseq out (+ base 1) (+ base 7))))
                       (exact-gradients ()
-                        (append (mapcar (lambda (c) (iv/ (iv c) (iv* (iv aa) cross))) (exact-cross a n))
-                                (mapcar (lambda (c) (iv/ (iv c) (iv* (iv bb) cross))) (exact-cross n b)))))
+                        (if (zerop nn)
+                            (make-list 6 :initial-element (iv 0))
+                            (append (mapcar (lambda (c) (iv/ (iv c) (iv* (iv aa) cross))) (exact-cross a n))
+                                    (mapcar (lambda (c) (iv/ (iv c) (iv* (iv bb) cross))) (exact-cross n b))))))
                  (cond
                    ((= report measure:measure-no-gradient)
                     ;; A cross product of nothing, as the arithmetic finds it: the sine is within its bound of it.
@@ -72,26 +74,36 @@ direction's length and the sine as written, and half the smallest number."
                             (float (car sine) 1d0))
                     (gradients-blank "no gradient")
                     (incf (measure-record-no-gradient record)))
-                   ((= report measure:measure-not-held)
-                    ;; A gradient is past the top of the format, which a direction among the smallest numbers has.
-                    (assert (or (zerop nn) (apply #'past-the-top-p (exact-gradients))
-                                (>= (/ 1 (min (car long-a) (car long-b))) (* (expt 2 1022) (rational written))))
-                            () "~A, ~D: not held, and every number of the gradients can be." label i)
-                    (gradients-blank "not held")
-                    (incf (measure-record-not-held record)))
                    (t
-                    (assert (= report measure:measure-given) () "~A, ~D: report ~D." label i report)
-                    (assert (plusp written) () "~A, ~D: given, with a sine of nothing." label i)
-                    (incf (measure-record-answers record))
-                    (loop :for j :from 1 :below 7
-                          :do (assert (basis-finite-p (aref out (+ base j))) () "~A, ~D: ~S is written in a gradient." label i (aref out (+ base j))))
-                    ;; Directions parallel in exact arithmetic and not in doubles have no gradient to hold these to.
-                    (when (plusp nn)
-                      (loop :for exact :in (exact-gradients) :for j :from 1
-                            :do (measure-hold label i "angle, gradient" (aref out (+ base j)) exact
-                                              (+ *half-least*
-                                                 (/ (expt 2 -48) (* (car (if (< j 4) long-a long-b)) (rational written))))
-                                              record)))))))))))
+                    ;; Each gradient is written where it is a number, and the report is of not held where one is
+                    ;; not: a gradient is as long as its direction is short, and past the top of the format for a
+                    ;; direction among the smallest numbers.
+                    (assert (plusp written) () "~A, ~D: a gradient is asked of a sine of nothing." label i)
+                    (let ((blanks 0))
+                      (loop :for from :in '(1 4) :for long :in (list long-a long-b)
+                            :for exact :in (let ((all (exact-gradients))) (list (subseq all 0 3) (subseq all 3 6)))
+                            :do (cond
+                                  ((measure-nans-p out base from (+ from 3))
+                                   (incf blanks)
+                                   (assert (or (zerop nn) (apply #'past-the-top-p exact)
+                                               (>= (/ 1 (car long)) (* (expt 2 1022) (rational written))))
+                                           () "~A, ~D: a gradient is not held, and every number of it can be." label i))
+                                  (t
+                                   (loop :for j :from from :below (+ from 3)
+                                         :do (assert (basis-finite-p (aref out (+ base j))) () "~A, ~D: ~S is written in a gradient."
+                                                     label i (aref out (+ base j))))
+                                   ;; Directions parallel in exact arithmetic and not in doubles have no gradient to
+                                   ;; hold these to.
+                                   (when (plusp nn)
+                                     (loop :for number :in exact :for j :from from
+                                           :do (measure-hold label i "angle, gradient" (aref out (+ base j)) number
+                                                             (+ *half-least* (/ (expt 2 -48) (* (car long) (rational written))))
+                                                             record))))))
+                      (assert (= report (if (zerop blanks) measure:measure-given measure:measure-not-held)) ()
+                              "~A, ~D: report ~D, with ~D gradients not written." label i report blanks)
+                      (if (zerop blanks)
+                          (incf (measure-record-answers record))
+                          (incf (measure-record-not-held record))))))))))))
       (values out reports))))
 
 ;;; ---- About an axis ---------------------------------------------------------------------------
@@ -206,6 +218,33 @@ its own bound of a tie."
       (assert (and (= 0d0 (aref out 20)) (< (abs (+ (aref out 22) (* 6 half-turn))) 1d-14) (= (/ half-turn 2) (aref out 24))
                    (= top (aref out 28)) (= (- top) (aref out 30)))
               () "One direction twice, the smallest numbers, and the top of the format: ~S." (subseq out 20 32)))
+    ;; A direction whose part across the axis is far below a rounding of it, and which is not the axis's own to the
+    ;; last place: what two subtractions leave of it may lie along the axis, and is no part across it. Every answer is
+    ;; a number or a report of along the axis, and never an angle that is no number under a report of given.
+    (multiple-value-bind (out reports)
+        (apply #'measured-angle-about-cases "a hair across the axis" record
+               (append
+                (list (list '(-2 1 0) (list 1 (expt 2d0 -200) 1) '(1 0 1) 0)
+                      (list (list 0 u (* 2 u)) (list (* 3 u) 0 (* 3 u)) (list (* 1.5d0 (expt 2d0 1023)) 1 (* 1.5d0 (expt 2d0 1023))) 0))
+                (loop :for small :in (list (expt 2d0 -40) (expt 2d0 -60) (expt 2d0 -105) (expt 2d0 -130) (expt 2d0 -145) (expt 2d0 -158)
+                                           (expt 2d0 -170) (expt 2d0 -200) (expt 2d0 -537) (expt 2d0 -1000) (expt 2d0 -1022) u)
+                      :append (loop :for (axis hair) :in '(((1 0 1) (0 1 0)) ((1 2 2) (2 -1 0)) ((0 3 -4) (1 0 0)) ((1 1 0) (0 0 1))
+                                                         ((2 0 0) (0 1 1)) ((-1 2 -3) (3 0 -1)))
+                                    :append (list (list '(-2 1 3) (mapcar (lambda (n h) (+ n (* small h))) axis hair) axis 0)
+                                                  (list (mapcar (lambda (n h) (- (* small h) n)) axis hair) '(1 -1 2) axis 1))))))
+      (assert (equalp (subseq reports 0 2) (indices 5 5)) () "A hair across the axis: reports ~S." (subseq reports 0 2))
+      (loop :for i :below (length reports)
+            :do (assert (if (= (aref reports i) measure:measure-given)
+                            (basis-finite-p (aref out (* 2 i)))
+                            (= (aref reports i) measure:measure-along-axis))
+                        () "A hair across the axis, ~D: report ~D and ~S." i (aref reports i) (aref out (* 2 i)))))
+    ;; One direction among the smallest numbers and one of ordinary size: the first's gradient is past the top of the
+    ;; format, and the second's is a number and is written.
+    (multiple-value-bind (out reports)
+        (measured-angle-cases "one gradient too large" record (list (list u 0 0) '(1 1 0)) (list '(1 2 3) (list 0 (* 3 u) u)))
+      (assert (equalp reports (indices 1 1)))
+      (assert (and (measure-nans-p out 0 1 4) (basis-finite-p (aref out 4)) (basis-finite-p (aref out 8 )) (measure-nans-p out 8 4 7))
+              () "One gradient too large: ~S." out))
     ;; Beside a tie many turns out, as twist! is tried: about one direction twice the candidates are the whole turns.
     (multiple-value-bind (out reports)
         (apply #'measured-angle-about-cases "beside a tie" record

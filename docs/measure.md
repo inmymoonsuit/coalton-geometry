@@ -3,7 +3,8 @@
 **State: batch 14 is built, 2026-11-30**, and [its record](batch14.md) has what was
 measured. It has been reviewed: [the review](review14.md) is kept as its reviewer wrote it,
 and [the answers](batch14a.md) say what each finding changed. Batch 15 is built too, and
-[its record](batch15.md) has what was measured. Where the build changed a promise
+[its record](batch15.md) has what was measured; [its review](review15.md) and
+[the answers](batch15a.md) are beside it. Where the build changed a promise
 this page says what changed, as [the rotations' page](rotation.md) does. The module is
 general-purpose: it is written to the mathematics, not to one consumer's needs, and it is
 reviewed batch by batch by a reader who is given the contract and the commit and writes
@@ -77,7 +78,7 @@ measure, shared by every call of the module:
 | | | |
 | --- | --- | --- |
 | 0 | `measure-given` | Every number is written |
-| 1 | `measure-not-held` | A number of the answer, as the arithmetic rounds it, or a difference of two points it is made from, is too large to hold. Every place is written as not a number, but for `angle!`, whose angle and sine are numbers where a gradient is not, and are written |
+| 1 | `measure-not-held` | A number of the answer, as the arithmetic rounds it, or a difference of two points it is made from, is too large to hold. Every place is written as not a number, but from `angle!`, where it is a gradient that is too large: only that gradient's places are not numbers, and the angle, the sine and the other gradient are written |
 | 2 | `measure-no-direction` | A direction given is three zeros. Every place is written as not a number |
 | 3 | `measure-no-gradient` | The measure is written and has no gradient there: two points that are one, a point on the line it is measured from, directions whose cross product is nothing. The gradient's places are written as not numbers |
 | 4 | `measure-parallel` | From `line-line!` alone: the sine of the angle between the lines is no more than the tolerance given. The distance written is from the first line's point to the second line, and the points are that point and its foot |
@@ -300,8 +301,11 @@ each across its own direction, and each as long as that direction is short.
   gradients, to the promise below, which says in `k` how little it then is.
 - **A direction among the smallest numbers has a gradient past the top of the format**,
   since the gradient is as long as the direction is short. The report is
-  `measure-not-held`, the gradients are not numbers, and **the angle and the sine are
-  written**, being numbers all the same.
+  `measure-not-held`, that gradient's three places are not numbers, and **the angle, the
+  sine and the other direction's gradient are written** wherever they are numbers, which
+  the angle and the sine always are. *As built first*, both gradients were withheld where
+  one was too large; [the review](review15.md) counted four in ten of such cases with a
+  gradient that was known and not written.
 - `measure-no-direction` where either is three zeros. Every place is not a number.
 
 **Promised:** `θ` within `2^-50`, at every angle, and `k` within `2^-50` of the sine; and,
@@ -323,25 +327,41 @@ between the parts of `a` and `b` across `n`, counter-clockwise seen from the tip
 
 and of its values a whole number of turns apart, the one nearest the angle held, exactly
 as [`twist!`](rotation.md#batch-13-an-angle-followed-about-an-axis) follows its angle and
-by the same code: the candidate written is the nearest, but within the angle's own bound
-of a tie. A caller that wants the angle in `(-π, π]` gives an angle held of zero. The
+by the same code: for an angle held below `2^50` turns the candidate written is the
+nearest, but within `2^-49 / m` of a tie, where either may be; from there on doubles are a
+half turn apart and more, and the angle written is within `2^-51` of itself of the nearest
+candidate, which says no more than that. A caller that wants the angle in `(-π, π]` gives an angle held of zero. The
 second number is `m`, the lesser of the sines of the angles `a` and `b` make with the
 axis, never written above one, which says how well the angle is known.
 
-- **A direction with nothing across the axis**, as the arithmetic finds it: the axis's own
-  direction or its opposite, to the last place. The report is `measure-along-axis`, the
-  angle is not a number, and `m` is written as nothing. **No tolerance decides it.** A
-  direction a little off the axis is given an angle, to the promise below, which says in
-  `m` how little it then is: with `m` as written below `2^-49` it promises nothing.
+- **A direction with nothing across the axis**, as the arithmetic finds it. That is the
+  axis's own direction or its opposite, to the last place; and it is a direction so near
+  the axis that what is left of it, after its part along the axis is taken away, is a
+  rounding that lies more along the axis than across it. The report is
+  `measure-along-axis`, the angle is not a number, and `m` is written as nothing. **No
+  tolerance decides it.** A direction a little off the axis is given an angle, to the
+  promise below, which says in `m` how little it then is: with `m` as written below
+  `2^-49` it promises nothing. **Under `measure-given` the angle is always a number.** *As
+  built first*, a direction within about `2^-158` of its axis and not its own could be
+  given an angle that was no number; [the review](review15.md) found it.
+- **`m` is the lesser of two sines and does not say whose**; a caller that must know which
+  direction is along the axis asks `angle!` of each. Below about `2^-56` it is what the
+  arithmetic leaves and not the sine, which is within its promise and is no magnitude to
+  read.
 - `measure-no-direction` where any of the three is three zeros.
 - Reversing the axis and the sign of the angle held negates the angle; so does exchanging
-  `a` and `b`, with the sign of the angle held.
+  `a` and `b`, with the sign of the angle held: to the promise, and not always to the last
+  place. **But at a tie**: a half turn from an angle held of nothing is written as the
+  half turn above nothing either way round.
+- **With an angle held of zero the angle written is from the double nearest `-π` to the
+  double nearest `π`**, both of which are inside `(-π, π]` as numbers, since that double
+  is below `π`. An exact half turn is written as the one above nothing.
 - `measure-not-held` does not arise, as it does not for `twist!`.
 - Any two of the three arrays of directions may be one array.
 
 **Promised,** with `m` as it is written: `m` within `2^-50` of the lesser sine, and the
 angle within `2^-49 / m`, and `2^-51` of itself besides, which is the whole turns added.
-Past `2^52` turns an angle held is no angle, as for `twist!`.
+From `2^50` turns an angle held is no angle, as for `twist!`.
 
 The gradient of this angle has no place in this batch. In `a` it is `-(n̂ × a⊥) / |a⊥|²`
 and in `b` it is `(n̂ × b⊥) / |b⊥|²`; a later batch may write them, with the gradient of
