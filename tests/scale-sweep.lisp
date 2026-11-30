@@ -254,6 +254,45 @@ scale to POWER, and those at OTHER-PLACES."
 (defun sweep-roster ()
   "The entries."
   (append (list
+   ;; Every coordinate scaled. The residual is a length and its derivatives have no dimension; so have the
+   ;; derivatives of the radius of curvature, which is a length; a unit tangent turns with a length by the scale to
+   ;; the power -1.
+   (sweep-entry "a parabola's residual, every coordinate scaled"
+       (parabola:residual!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let* ((out (make-array 14 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9))
+              (status (parabola:residual! (sweep-array (doubles 3d0 4d0 1d0 2.5d0) k) (sweep-array (doubles 6d0 3d0 -1d0 0.5d0) k)
+                                          out reports)))
+         (unless (eq status (coalton:coalton parabola:ParabolaSuccess))
+           (error "residual! returned ~A" status))
+         (unless (every #'zerop reports)
+           (error "residual! gave none: reports ~S" reports))
+         (list (sweep-out "residuals" (sweep-columns out 7 '(0)) 1)
+               (sweep-out "derivatives" (sweep-columns out 7 '(1 2 3 4 5 6)) 0)))))
+   (sweep-entry "a parabola's radius of curvature, every coordinate scaled"
+       (parabola:curvature-radius!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let* ((out (make-array 12 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9))
+              (status (parabola:curvature-radius! (sweep-array (doubles 3d0 4d0 1d0 2.5d0) k) (sweep-array (doubles 0.75d0 -5d0) k)
+                                                  out reports)))
+         (unless (eq status (coalton:coalton parabola:ParabolaSuccess))
+           (error "curvature-radius! returned ~A" status))
+         (unless (every #'zerop reports)
+           (error "curvature-radius! gave none: reports ~S" reports))
+         (list (sweep-out "radii" (sweep-columns out 6 '(0)) 1)
+               (sweep-out "derivatives" (sweep-columns out 6 '(1 2 3 4 5)) 0)))))
+   (sweep-entry "a parabola's unit tangent, every coordinate scaled"
+       (parabola:tangent!) 1d-13 '((-1020 1000 :exact) (1020 1020 :lost))
+     (lambda (k)
+       (let* ((out (make-array 24 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9))
+              (status (parabola:tangent! (sweep-array (doubles 3d0 4d0 1d0 2.5d0) k) (sweep-array (doubles 0.75d0 -5d0) k)
+                                         (doubles 1d0 -1d0) out reports)))
+         (unless (eq status (coalton:coalton parabola:ParabolaSuccess))
+           (error "tangent! returned ~A" status))
+         (unless (every #'zerop reports)
+           (error "tangent! gave none: reports ~S" reports))
+         (list (sweep-out "tangents" (sweep-columns out 12 '(0 1)) 0)
+               (sweep-out "derivatives" (sweep-columns out 12 '(2 3 4 5 6 7 8 9 10 11)) -1)))))
    ;; The radius of curvature is a length, and so are its derivatives in the angle and in the pair; its derivatives
    ;; in the radii are of no dimension. With the pair scaled instead, every length moves with it, the derivatives in
    ;; the radii among them, and those in the pair do not move.

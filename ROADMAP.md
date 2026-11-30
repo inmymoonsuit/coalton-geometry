@@ -16,7 +16,8 @@ wait for that consumer's review, as do [the feet of a point on an ellipse](docs/
 built in batch 5 ([its record](docs/batch5.md)), and a foot followed from where it was, in
 batch 6 ([its record](docs/batch6.md)), and the derivatives of a foot's angle, in batch 7
 ([its record](docs/batch7.md)), and its radius of curvature and unit tangent at an angle, in
-batch 8 ([its record](docs/batch8.md)). Next are the parabola and the ends of a spline, in the order the plan gives.
+batch 8 ([its record](docs/batch8.md)), and [a parabola by its focus and its vertex](docs/conic-parabola.md),
+in batch 9 ([its record](docs/batch9.md)). Next are the ends of a spline.
 
 ## Before a first module
 

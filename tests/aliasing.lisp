@@ -241,6 +241,22 @@ expected of each pair that can be one array. An entry of (key :exempt reason) ha
          (lambda () (list (doubles 0d0 0d0 5d0 2d0 0.8d0 0.6d0) (doubles -1d0) (doubles -1d0)
                           (make-array 12 :element-type 'double-float :initial-element 0d0) (indices 9)))
          (lambda (a) (ec:tangent-code (first a) (second a) (third a) (fourth a) (fifth a)))
+         '(((1 2) :same)))
+   ;; Two points are four numbers, as a parabola is: neither is written.
+   (list "coalton-geometry/conic/parabola:residual!"
+         (lambda () (list (doubles 3d0 4d0 1d0 2d0) (doubles 3d0 4d0 1d0 2d0)
+                          (make-array 14 :element-type 'double-float :initial-element 0d0) (indices 9 9)))
+         (lambda (a) (pc:residual-code (first a) (second a) (third a) (fourth a)))
+         '(((0 1) :same)))
+   (list "coalton-geometry/conic/parabola:curvature-radius!"
+         (lambda () (list (doubles 3d0 4d0 1d0 2d0) (doubles 3d0 4d0 1d0 2d0)
+                          (make-array 24 :element-type 'double-float :initial-element 0d0) (indices 9 9 9 9)))
+         (lambda (a) (pc:curvature-code (first a) (second a) (third a) (fourth a)))
+         '(((0 1) :same)))
+   (list "coalton-geometry/conic/parabola:tangent!"
+         (lambda () (list (doubles 3d0 4d0 1d0 2d0) (doubles -1d0) (doubles -1d0)
+                          (make-array 12 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (pc:tangent-code (first a) (second a) (third a) (fourth a) (fifth a)))
          '(((1 2) :same)))))
 
 (defun alias-missing (inventory keys)

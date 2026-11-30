@@ -1,0 +1,243 @@
+(cl:defpackage #:coalton-geometry/conic/parabola
+  (:use #:coalton #:coalton-prelude)
+  (:import-from #:coalton-geometry/internal/scaled #:finite? #:length-of)
+  (:local-nicknames (#:arr #:coalton/lisparray) (#:math #:coalton/math))
+  (:export #:ParabolaStatus #:ParabolaSuccess #:ParabolaBadSize #:ParabolaNonFinite #:ParabolaNoAxis #:ParabolaBadSense
+           #:residual-given #:residual-at-focus #:residual-not-held
+           #:residual!
+           #:curvature-given #:curvature-not-held
+           #:curvature-radius!
+           #:tangent-given #:tangent-not-held
+           #:tangent!))
+(cl:in-package #:coalton-geometry/conic/parabola)
+(cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
+
+;;; A parabola by its focus and its vertex: how far a point is from being on it, and its radius of
+;;; curvature and unit tangent at a point of it. docs/conic-parabola.md is the contract: what is promised,
+;;; and the derivation of every bound. Names below are that derivation's.
+
+(coalton-toplevel
+  (derive Eq)
+  (repr :enum)
+  (define-type ParabolaStatus
+    "Outcome of a call, which is about its inputs. Every status but ParabolaSuccess writes nothing."
+    ParabolaSuccess
+    "Every point has its numbers or its report."
+    ParabolaBadSize
+    "An array's length is not what the call needs."
+    ParabolaNonFinite
+    "A number of the parabola, a coordinate of a point or a parameter is not finite."
+    ParabolaNoAxis
+    "The focus is the vertex: there is no axis, and no parabola."
+    ParabolaBadSense
+    "A sense asked for is neither 1 nor -1.")
+
+  (declare residual-given UFix)
+  (define residual-given "The residual and its six derivatives are written." 0)
+  (declare residual-at-focus UFix)
+  (define residual-at-focus "The point is the focus, where the distance to it has no derivative. The residual is written, and no derivative." 1)
+  (declare residual-not-held UFix)
+  (define residual-not-held "A difference of coordinates, the residual or a derivative is too large to hold. Nothing is written but the report." 2)
+  (declare curvature-given UFix)
+  (define curvature-given "The radius of curvature and its five derivatives are written." 0)
+  (declare curvature-not-held UFix)
+  (define curvature-not-held "The radius, a derivative or a quantity on the way to one is too large to hold. Nothing is written but the report." 1)
+  (declare tangent-given UFix)
+  (define tangent-given "The unit tangent and its five derivatives are written." 0)
+  (declare tangent-not-held UFix)
+  (define tangent-not-held "A derivative or a quantity on the way to one is too large to hold. Nothing is written but the report." 1)
+
+  (declare all-finite? (arr:LispArray F64 -> Boolean))
+  (define (all-finite? values)
+    (for ((k 0 (+ k 1))) :while (< k (arr:length values))
+      (unless (finite? (arr:aref values k))
+        (return False)))
+    True)
+
+  (declare parabola-status (arr:LispArray F64 -> ParabolaStatus))
+  (define (parabola-status parabola)
+    "ParabolaSuccess for four numbers that are a parabola, or the status that refuses them."
+    (unless (all-finite? parabola)
+      (return ParabolaNonFinite))
+    (when (and (== (arr:aref parabola 0) (arr:aref parabola 2)) (== (arr:aref parabola 1) (arr:aref parabola 3)))
+      (return ParabolaNoAxis))
+    ParabolaSuccess)
+
+  (declare blank! (UFix * UFix * UFix * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (blank! i width from report out reports)
+    "The numbers of the place numbered i from the one numbered from made not numbers, and its report written."
+    (for ((k from (+ k 1))) :while (< k width)
+      (arr:set! out (+ (* width i) k) math:nan))
+    (arr:set! reports i report))
+
+  (declare any-not-finite? (arr:LispArray F64 * UFix * UFix -> Boolean))
+  (define (any-not-finite? out base width)
+    (for ((j 0 (+ j 1))) :while (< j width)
+      (unless (finite? (arr:aref out (+ base j)))
+        (return True)))
+    False)
+
+  ;; ---- How far a point is from the parabola --------------------------------------------------
+
+  (declare one-residual! (arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (one-residual! parabola points i out reports)
+    "The distance of the point numbered i from the focus less its distance from the directrix, and the derivatives of that in the point, the focus and the vertex. With u the unit vector from the vertex to the focus, f the distance between them and n the vector a quarter turn on from u, the distance from the directrix is (X - V) . u + f."
+    (let fx = (arr:aref parabola 0))
+    (let fy = (arr:aref parabola 1))
+    (let wx = (- fx (arr:aref parabola 2)))
+    (let wy = (- fy (arr:aref parabola 3)))
+    (let f = (length-of wx wy))
+    (let ux = (/ wx f))
+    (let uy = (/ wy f))
+    (let dx = (- (arr:aref points (* 2 i)) fx))
+    (let dy = (- (arr:aref points (+ (* 2 i) 1)) fy))
+    (let ex = (- (arr:aref points (* 2 i)) (arr:aref parabola 2)))
+    (let ey = (- (arr:aref points (+ (* 2 i) 1)) (arr:aref parabola 3)))
+    (let base = (* 7 i))
+    ;; The distance from the directrix.
+    (let far = (+ (+ (* ex ux) (* ey uy)) f))
+    (when (and (zero? dx) (zero? dy))
+      (let value = (negate far))
+      (unless (finite? value)
+        (return (blank! i 7 0 residual-not-held out reports)))
+      (arr:set! out base value)
+      (return (blank! i 7 1 residual-at-focus out reports)))
+    (let distance = (length-of dx dy))
+    ;; The point's place across the axis, over the distance from the vertex to the focus: the axis turns by this
+    ;; much for each unit the focus moves across it.
+    (let across = (/ (- (* ey ux) (* ex uy)) f))
+    (let rx = (/ dx distance))
+    (let ry = (/ dy distance))
+    (arr:set! out base (- distance far))
+    (arr:set! out (+ base 1) (- rx ux))
+    (arr:set! out (+ base 2) (- ry uy))
+    (arr:set! out (+ base 3) (+ (- (negate rx) ux) (* across uy)))
+    (arr:set! out (+ base 4) (- (- (negate ry) uy) (* across ux)))
+    (arr:set! out (+ base 5) (- (* 2.0d0 ux) (* across uy)))
+    (arr:set! out (+ base 6) (+ (* 2.0d0 uy) (* across ux)))
+    (when (any-not-finite? out base 7)
+      (return (blank! i 7 0 residual-not-held out reports)))
+    (arr:set! reports i residual-given))
+
+  (declare residual! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> ParabolaStatus))
+  (define (residual! parabola points out reports)
+    "For each point: into out, seven doubles a point, its distance from the focus less its distance from the directrix, which is zero on the parabola, above zero outside it and below inside, and the derivatives of that with respect to the point's two coordinates, the focus's two and the vertex's two; and into reports whether they are given. The parabola is four doubles, its focus and then its vertex. Any status but ParabolaSuccess writes nothing. See docs/conic-parabola.md."
+    (let (values count remainder) = (math:divMod (arr:length points) 2))
+    (unless (and (== (arr:length parabola) 4)
+                 (zero? remainder)
+                 (== (arr:length out) (* 7 count))
+                 (== (arr:length reports) count))
+      (return ParabolaBadSize))
+    (unless (all-finite? points)
+      (return ParabolaNonFinite))
+    (let status = (parabola-status parabola))
+    (unless (== status ParabolaSuccess)
+      (return status))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (one-residual! parabola points i out reports))
+    ParabolaSuccess)
+
+  ;; ---- The shape at a point of the parabola ---------------------------------------------------
+
+  (declare one-curvature! (arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (one-curvature! parabola parameters i out reports)
+    "The radius of curvature at the point whose place across the axis is the parameter numbered i, and its derivatives. With t the parameter over twice f, and h the root of 1 + t^2, the radius is 2 f h^3."
+    (let wx = (- (arr:aref parabola 0) (arr:aref parabola 2)))
+    (let wy = (- (arr:aref parabola 1) (arr:aref parabola 3)))
+    (let f = (length-of wx wy))
+    (let ux = (/ wx f))
+    (let uy = (/ wy f))
+    (let ratio = (/ (* 0.5d0 (arr:aref parameters i)) f))
+    (let h = (length-of 1.0d0 ratio))
+    ;; The derivative in f: 2 h (1 - 2 t^2). It reaches the focus and the vertex through u.
+    (let in-f = (* (* 2.0d0 h) (- 1.0d0 (* 2.0d0 (* ratio ratio)))))
+    (let base = (* 6 i))
+    (arr:set! out base (* (* 2.0d0 (* (* h f) h)) h))
+    (arr:set! out (+ base 1) (* in-f ux))
+    (arr:set! out (+ base 2) (* in-f uy))
+    (arr:set! out (+ base 3) (negate (* in-f ux)))
+    (arr:set! out (+ base 4) (negate (* in-f uy)))
+    (arr:set! out (+ base 5) (* (* 3.0d0 ratio) h))
+    (when (any-not-finite? out base 6)
+      (return (blank! i 6 0 curvature-not-held out reports)))
+    (arr:set! reports i curvature-given))
+
+  (declare curvature-radius! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> ParabolaStatus))
+  (define (curvature-radius! parabola parameters out reports)
+    "For each parameter, the place across the axis of a point of the parabola: into out, six doubles a parameter, the radius of curvature there and its derivatives with respect to the focus's two coordinates, the vertex's two and the parameter; and into reports whether they are given. Any status but ParabolaSuccess writes nothing. See docs/conic-parabola.md."
+    (let count = (arr:length parameters))
+    (unless (and (== (arr:length parabola) 4)
+                 (== (arr:length out) (* 6 count))
+                 (== (arr:length reports) count))
+      (return ParabolaBadSize))
+    (unless (all-finite? parameters)
+      (return ParabolaNonFinite))
+    (let status = (parabola-status parabola))
+    (unless (== status ParabolaSuccess)
+      (return status))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (one-curvature! parabola parameters i out reports))
+    ParabolaSuccess)
+
+  (inline)
+  (declare turned! (arr:LispArray F64 * UFix * F64 * F64 * F64 -> Void))
+  (define (turned! out place wx wy rate)
+    "The derivative of a unit vector that turns at the rate given: the vector a quarter turn on, times the rate."
+    (arr:set! out place (negate (* wy rate)))
+    (arr:set! out (+ place 1) (* wx rate)))
+
+  (declare one-tangent! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64
+                         * arr:LispArray UFix -> Void))
+  (define (one-tangent! parabola parameters senses i out reports)
+    "The unit tangent at the parameter numbered i in the sense given, and its derivatives. The tangent in the sense the parameter grows is t u + n over h; it turns with the parameter at -1 / (2 f h^2), and with the focus as the axis turns, n / f, and as t changes with f, t u / (f h^2)."
+    (let wx = (- (arr:aref parabola 0) (arr:aref parabola 2)))
+    (let wy = (- (arr:aref parabola 1) (arr:aref parabola 3)))
+    (let f = (length-of wx wy))
+    (let ux = (/ wx f))
+    (let uy = (/ wy f))
+    (let ratio = (/ (* 0.5d0 (arr:aref parameters i)) f))
+    (let h = (length-of 1.0d0 ratio))
+    (let along = (/ ratio h))
+    (let beside = (/ 1.0d0 h))
+    (let sense = (arr:aref senses i))
+    (let tx = (* sense (- (* along ux) (* beside uy))))
+    (let ty = (* sense (+ (* along uy) (* beside ux))))
+    (let pull = (* along beside))
+    (let rate-x = (/ (- (* pull ux) uy) f))
+    (let rate-y = (/ (+ (* pull uy) ux) f))
+    (let base = (* 12 i))
+    (arr:set! out base tx)
+    (arr:set! out (+ base 1) ty)
+    (turned! out (+ base 2) tx ty rate-x)
+    (turned! out (+ base 4) tx ty rate-y)
+    (turned! out (+ base 6) tx ty (negate rate-x))
+    (turned! out (+ base 8) tx ty (negate rate-y))
+    (turned! out (+ base 10) tx ty (negate (/ (* 0.5d0 (* beside beside)) f)))
+    (when (any-not-finite? out base 12)
+      (return (blank! i 12 0 tangent-not-held out reports)))
+    ;; A focus too far from the vertex for the distance to be held would leave an axis of no length, every number finite.
+    (unless (finite? f)
+      (return (blank! i 12 0 tangent-not-held out reports)))
+    (arr:set! reports i tangent-given))
+
+  (declare tangent! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix
+                     -> ParabolaStatus))
+  (define (tangent! parabola parameters senses out reports)
+    "For each parameter and a sense, 1 for the way the parameter grows and -1 for the other: into out, twelve doubles a parameter, the unit tangent there in that sense and its derivatives, two numbers each, with respect to the focus's two coordinates, the vertex's two and the parameter; and into reports whether they are given. Any status but ParabolaSuccess writes nothing. See docs/conic-parabola.md."
+    (let count = (arr:length parameters))
+    (unless (and (== (arr:length parabola) 4)
+                 (== (arr:length senses) count)
+                 (== (arr:length out) (* 12 count))
+                 (== (arr:length reports) count))
+      (return ParabolaBadSize))
+    (unless (all-finite? parameters)
+      (return ParabolaNonFinite))
+    (let status = (parabola-status parabola))
+    (unless (== status ParabolaSuccess)
+      (return status))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (unless (or (== (arr:aref senses i) 1.0d0) (== (arr:aref senses i) -1.0d0))
+        (return ParabolaBadSense)))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (one-tangent! parabola parameters senses i out reports))
+    ParabolaSuccess))

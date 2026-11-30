@@ -1,0 +1,58 @@
+(cl:defpackage #:coalton-geometry/tests/conic-parabola-callers
+  (:use #:coalton #:coalton-prelude)
+  (:local-nicknames (#:arr #:coalton/lisparray) (#:parabola #:coalton-geometry/conic/parabola))
+  (:export #:residual-code #:residual-loop #:curvature-code #:curvature-loop #:tangent-code #:tangent-loop))
+(cl:in-package #:coalton-geometry/tests/conic-parabola-callers)
+(cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
+
+;;; A caller's side of the parabola module, compiled in a file and a package of its own.
+
+(coalton-toplevel
+  (declare status-code (parabola:ParabolaStatus -> UFix))
+  (define (status-code status)
+    (match status
+      ((parabola:ParabolaSuccess) 0)
+      ((parabola:ParabolaBadSize) 1)
+      ((parabola:ParabolaNonFinite) 2)
+      ((parabola:ParabolaNoAxis) 3)
+      ((parabola:ParabolaBadSense) 4)))
+
+  (declare residual-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (residual-code conic points out reports)
+    "The status of residual! as a number."
+    (status-code (parabola:residual! conic points out reports)))
+
+  (declare residual-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix
+                          * arr:LispArray UFix * UFix -> Void))
+  (define (residual-loop conic points out reports tally count)
+    "count calls of residual!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (parabola:residual! conic points out reports) parabola:ParabolaSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare curvature-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (curvature-code conic parameters out reports)
+    "The status of curvature-radius! as a number."
+    (status-code (parabola:curvature-radius! conic parameters out reports)))
+
+  (declare curvature-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix
+                           * arr:LispArray UFix * UFix -> Void))
+  (define (curvature-loop conic parameters out reports tally count)
+    "count calls of curvature-radius!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (parabola:curvature-radius! conic parameters out reports) parabola:ParabolaSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare tangent-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                         * arr:LispArray UFix -> UFix))
+  (define (tangent-code conic parameters senses out reports)
+    "The status of tangent! as a number."
+    (status-code (parabola:tangent! conic parameters senses out reports)))
+
+  (declare tangent-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                         * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (tangent-loop conic parameters senses out reports tally count)
+    "count calls of tangent!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (parabola:tangent! conic parameters senses out reports) parabola:ParabolaSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1))))))

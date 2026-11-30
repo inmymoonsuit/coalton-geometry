@@ -1,6 +1,6 @@
 (asdf:defsystem "coalton-geometry"
-  :description "A general-purpose geometry library in Coalton: B-spline basis functions and curves with their derivatives, and the nearest parameter of a curve to a point with its derivatives, and the feet of a point on an ellipse. See ROADMAP.md for what follows."
-  :version "0.8.0"
+  :description "A general-purpose geometry library in Coalton: B-spline basis functions and curves with their derivatives, and the nearest parameter of a curve to a point with its derivatives, the feet of a point on an ellipse and its shape at an angle, and a parabola by its focus and vertex. See ROADMAP.md for what follows."
+  :version "0.9.0"
   :license "MIT"
   :defsystem-depends-on ("coalton-asdf")
   :depends-on ("coalton")
@@ -17,7 +17,7 @@
                              (:module "spline" :serial t
                               :components ((:ct-file "basis") (:ct-file "curve") (:ct-file "nearest")))
                              (:module "conic" :serial t
-                              :components ((:ct-file "ellipse")))))))
+                              :components ((:ct-file "ellipse") (:ct-file "parabola")))))))
 
 (asdf:defsystem "coalton-geometry/tests"
   :description "Each module against its contract, the two rosters over every exported call, and how a point can be stored, measured."
@@ -38,6 +38,7 @@
                              (:ct-file "spline-nearest-callers") (:file "spline-nearest")
                              (:file "spline-foot-derivatives")
                              (:ct-file "conic-ellipse-callers") (:file "conic-ellipse") (:file "conic-ellipse-held") (:file "conic-ellipse-derivatives") (:file "conic-ellipse-shape")
+                             (:ct-file "conic-parabola-callers") (:file "conic-parabola")
                              (:file "aliasing") (:file "scale-sweep") (:file "packages")
                              (:file "suite"))))
   :perform (asdf:test-op (operation system)

@@ -2,6 +2,16 @@
 
 Changes a caller can meet.
 
+## 0.9.0 — 2026-11-29
+
+New package `coalton-geometry/conic/parabola`, a parabola by its focus and its vertex:
+`residual!`, a point's distance from the focus less its distance from the directrix with
+its derivatives in the point, the focus and the vertex; and `curvature-radius!` and
+`tangent!`, the radius of curvature and the unit tangent at a point of it, each with its
+derivatives in the focus, the vertex and the point's parameter.
+[The contract](docs/conic-parabola.md) and [batch 9's record](docs/batch9.md) have the
+rest. Nothing that was there changed.
+
 ## 0.8.0 — 2026-11-29
 
 New calls `curvature-radius!` and `tangent!` in `coalton-geometry/conic/ellipse`: the radius

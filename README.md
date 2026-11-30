@@ -13,9 +13,9 @@ values, parameters and reports into arrays the caller owns. Tolerances, units an
 conventions belong to the caller: nothing here chooses one. No application code is loaded
 or required.
 
-**Status: four modules built**: three on splines, the last with the derivatives of its
-answer, and the feet of a point on an ellipse. More of the ellipse and the parabola come
-next: [the batch plan](docs/plan.md) has what follows and [the roadmap](ROADMAP.md)
+**Status: five modules built**: three on splines, the last with the derivatives of its
+answer, the feet of a point on an ellipse and the ellipse's shape at an angle, and a
+parabola by its focus and its vertex. The ends of a spline come next: [the batch plan](docs/plan.md) has what follows and [the roadmap](ROADMAP.md)
 what each waits for.
 
 | Package | What it gives | Contract |
@@ -24,6 +24,7 @@ what each waits for.
 | `coalton-geometry/spline/curve` | A point of a curve in any dimension and its derivatives with respect to the parameter, with the basis rows that are its derivatives with respect to the control points | [docs/spline-curve.md](docs/spline-curve.md) |
 | `coalton-geometry/spline/nearest` | For a batch of points, the parameter of the curve nearest to each, shown to be the nearest of the whole curve, with a report of an end, a tie or an answer that could not be shown | [docs/spline-nearest.md](docs/spline-nearest.md) |
 | `coalton-geometry/conic/ellipse` | For a batch of points, every foot of each on an ellipse: its angle with a bound on its error, its position and its distance, the nearest and the farthest marked, and a report of a tie or of feet that cannot be counted; and one foot followed from where it was, from an angle or along a segment of states; the derivatives of a foot's angle; and the radius of curvature and the unit tangent at an angle, with their derivatives | [docs/conic-ellipse.md](docs/conic-ellipse.md) |
+| `coalton-geometry/conic/parabola` | For a parabola given by its focus and its vertex: a point's distance from the focus less its distance from the directrix, with its derivatives in the point, the focus and the vertex; and the radius of curvature and the unit tangent at a point of it, with their derivatives | [docs/conic-parabola.md](docs/conic-parabola.md) |
 
 It is the sister of [coalton-linalg](https://github.com/inmymoonsuit/coalton-linalg),
 numerical linear algebra in Coalton, and is built to the same rules: contracts written
@@ -57,6 +58,7 @@ reference.
 | `tests/conic-ellipse-shape.lisp` | The radius of curvature and the unit tangent, held to rational intervals, and their derivatives to exact differences |
 | `tests/conic-ellipse-held.lisp` | A foot followed, held to the equation in rational intervals and to the feet the first call finds |
 | `tests/conic-ellipse.lisp`, `tests/conic-ellipse-callers.ct` | The feet on an ellipse against an exact count of them and against the foot equation in rational intervals |
+| `tests/conic-parabola.lisp`, `tests/conic-parabola-callers.ct` | The parabola against its contract: each number held to rational intervals, the derivatives to exact differences |
 | `tests/aliasing.lisp`, `tests/scale-sweep.lisp` | The two [rosters](docs/rosters.md), which every exported call answers |
 | `public-packages.sexp`, `tests/packages.lisp` | The library's public packages as data, for a consumer's own checks to read, and the check that holds the list to the sources |
 | `scripts/`, `tools/`, `toolchain.lock.json` | The check runner, the pinned toolchain it verifies, and the runner for planted defects |

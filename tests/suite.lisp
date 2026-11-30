@@ -11,6 +11,7 @@
     run-held-foot-tests
     run-angle-derivative-tests
     run-ellipse-shape-tests
+    run-conic-parabola-tests
     run-aliasing-tests
     run-scale-sweep-tests
     run-package-tests)
