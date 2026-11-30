@@ -135,10 +135,11 @@ the source as changed, and each is still caught.
   too few and never one too many. One was added.
 - *A stretch certified with nothing, in the slope's margin, for how the slope changes with
   the state* was missed, and missed again after a segment was added that leaves the evolute
-  and comes back in. **It changes no report**, and the roster says why: the test at the
-  window's ends still carries the change, and passing it leaves the slope at least half of
-  what the planted margin claims, so a foot persists wherever the planted source says one
-  does. It was taken out. The segment added for it stays.
+  and comes back in. **It makes no report false**, and the roster says why; *corrected
+  2026-11-30 after the consumer's review*: a segment can pass from not certified to
+  certified under it, and the argument is by the slope's bound integrated across the window,
+  not by the slope being half as large. [The fix batch's record](fixes1.md) has the review's
+  terms. It was taken out. The segment added for it stays.
 
 ## What the building found
 

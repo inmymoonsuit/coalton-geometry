@@ -10,15 +10,6 @@
   (define (finite? x)
     (inline (math:finite? x)))
 
-  (inline)
-  (declare length-of (F64 * F64 -> F64))
-  (define (length-of u v)
-    "The length of (u, v), with no square that could overflow or underflow. Not a number where both are zero."
-    (let q = (max (abs u) (abs v)))
-    (let un = (/ u q))
-    (let vn = (/ v q))
-    (* q (sqrt (+ (* un un) (* vn vn)))))
-
   ;; Only the overflow retries need a significand and a separate binary exponent.
   ;; DECODE-FLOAT and SCALE-FLOAT box on the supported SBCL. Read/write only
   ;; the eleven exponent bits; bring subnormals into range by an exact shift.
@@ -48,20 +39,81 @@
   (inline)
   (declare scale-binary (F64 * IFix -> F64))
   (define (scale-binary x shift)
-    (when (or (zero? x) (zero? shift))
-      (return x))
-    (let (values fraction previous) = (split-binary x))
-    (let bits = (+ (+ previous shift) 1022))
-    (cond
-      ((> bits 2046) (if (< x 0.0d0) (negate math:infinity) math:infinity))
-      ((> bits 0) (with-exponent fraction bits))
-      ((< bits -52) (* fraction 0.0d0))
-      ;; Only this last multiplication rounds a subnormal result.
-      (True (* (with-exponent fraction (+ bits 1022)) #.cl:least-positive-normalized-double-float))))
+    ;; One expression with no early return: a result that left this body by two ways was measured to be boxed where
+    ;; a caller used it more than once.
+    (if (or (zero? x) (zero? shift))
+        x
+        (progn
+          (let (values fraction previous) = (split-binary x))
+          (let bits = (+ (+ previous shift) 1022))
+          (cond
+            ((> bits 2046) (if (< x 0.0d0) (negate math:infinity) math:infinity))
+            ((> bits 0) (with-exponent fraction bits))
+            ((< bits -52) (* fraction 0.0d0))
+            ;; Only this last multiplication rounds a subnormal result.
+            (True (* (with-exponent fraction (+ bits 1022)) #.cl:least-positive-normalized-double-float))))))
 
   (inline)
   (declare add-binary (F64 * IFix * F64 * IFix -> F64 * IFix))
   (define (add-binary x ex y ey)
     (let e = (cond ((zero? x) ey) ((zero? y) ex) (True (max ex ey))))
     (let (values m shift) = (split-binary (+ (scale-binary x (- ex e)) (scale-binary y (- ey e)))))
-    (values m (+ e shift))))
+    (values m (+ e shift)))
+
+  ;; A number as a fraction and a binary exponent, so that a product of several factors is rounded once, at the
+  ;; end, and no factor on the way is too small or too large to be a normal number while the answer is one.
+  ;; split-binary takes a number apart and scale-binary puts one together; these multiply and divide in between.
+  ;; Every operand is to be finite, and a divisor is not to be zero.
+
+  (inline)
+  (declare times (F64 * IFix * F64 -> F64 * IFix))
+  (define (times m e y)
+    "The number m 2^e times y, as a fraction and an exponent."
+    (let (values f s) = (split-binary y))
+    (let (values p shift) = (split-binary (* m f)))
+    (values p (+ (+ e s) shift)))
+
+  (inline)
+  (declare over (F64 * IFix * F64 -> F64 * IFix))
+  (define (over m e y)
+    "The number m 2^e over y, as a fraction and an exponent."
+    (let (values f s) = (split-binary y))
+    (let (values p shift) = (split-binary (/ m f)))
+    (values p (+ (- e s) shift)))
+
+  (inline)
+  (declare times-split (F64 * IFix * F64 * IFix -> F64 * IFix))
+  (define (times-split m e n k)
+    "The product of m 2^e and n 2^k."
+    (let (values p shift) = (split-binary (* m n)))
+    (values p (+ (+ e k) shift)))
+
+  (inline)
+  (declare over-split (F64 * IFix * F64 * IFix -> F64 * IFix))
+  (define (over-split m e n k)
+    "The quotient of m 2^e by n 2^k."
+    (let (values p shift) = (split-binary (/ m n)))
+    (values p (+ (- e k) shift)))
+
+  (inline)
+  (declare direction-split (F64 * IFix * F64 * IFix -> F64 * F64 * F64 * IFix))
+  (define (direction-split fu eu fv ev)
+    "For the vector (fu 2^eu, fv 2^ev), not both zero: its unit vector, two numbers, and its length as a fraction and an exponent. The two are brought to the larger one's exponent, which is exact, and nothing is squared that is not near one; the length is never formed as one number, so it is not rounded where it is too small to be normal."
+    ;; Only the smaller of the two is moved, and so only one number is put together here: two in one inlined body
+    ;; were measured to cost an allocation on the pinned compiler.
+    (let first-larger = (cond ((zero? fu) False) ((zero? fv) True) (True (>= eu ev))))
+    (let e = (if first-larger eu ev))
+    (let moved = (if first-larger (scale-binary fv (- ev eu)) (scale-binary fu (- eu ev))))
+    (let u = (if first-larger fu moved))
+    (let v = (if first-larger moved fv))
+    (let n = (sqrt (+ (* u u) (* v v))))
+    (let (values m shift) = (split-binary n))
+    (values (/ u n) (/ v n) m (+ e shift)))
+
+  (inline)
+  (declare direction (F64 * F64 -> F64 * F64 * F64 * IFix))
+  (define (direction u v)
+    "For the vector (u, v), finite and not both zero: its unit vector and its length as a fraction and an exponent."
+    (let (values fu eu) = (split-binary u))
+    (let (values fv ev) = (split-binary v))
+    (direction-split fu eu fv ev)))

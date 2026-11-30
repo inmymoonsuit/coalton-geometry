@@ -10,6 +10,13 @@ review.
 
 Package `coalton-geometry/conic/ellipse`, in [`src/conic/ellipse.ct`](../src/conic/ellipse.ct).
 
+## Where there is no answer
+
+One rule for every call of the module: **a point, an angle or a segment whose report says
+no numbers are given has every place of its answer written as not-a-number**, in each
+output array of the call. A status other than success is another thing: it is about the
+call's inputs, and writes nothing at all.
+
 ## What it is for
 
 A **foot** of a point `X` on an ellipse is a point of the ellipse at which the line to `X`
@@ -275,7 +282,7 @@ and its distance; `reports` one number:
 | --- | --- | --- |
 | 0 | `held-foot` | The foot of the stretch: a root of the kind is within the bound of the angle, and from the angle given to it `E'` keeps the kind's sign |
 | 1 | `held-locus-end` | The stretch has no foot on the side the equation points to. The angle written is the stretch's end on that side, the fold, within the bound. **Where `E'` has the other sign at the angle given, beyond its error, there is no stretch: the angle written is the angle given and the bound is zero** |
-| 2 | `held-unresolved` | Neither could be shown: the walk spent the search's budget of steps, or `E'` is within its error of zero where its own rate of change is too, as at a cusp of the evolute, where a fold cannot be enclosed. Nothing but the report is written |
+| 2 | `held-unresolved` | Neither could be shown: the walk spent the search's budget of steps, or `E'` is within its error of zero where its own rate of change is too, as at a cusp of the evolute, where neither a fold nor a foot can be enclosed by a slope shown over the enclosure. The places of its answer are written as not numbers |
 | 3 | `held-not-held` | A quantity of the equation is too large to hold |
 
 **How.** At an angle `t` with `w E'(t) > e0`, the foot is on the side `E` falls toward zero.
@@ -286,13 +293,31 @@ carries it toward zero, and `4 e0` where it does not, and `E''` itself changes b
     r  =  2 g / (κ + √(κ² + 2 M3 g)),      g = |E'(t)| - e0
 
 The walk steps by the smaller of half of `r` and a little more than Newton's step. Where
-`E` has changed sign at the new angle, or is within its error of zero, the foot is between
-the two and is found as [a block's foot](#how-the-feet-are-found) is, with the least slope
-`g - κ h - M3 h² / 2` of a step `h`. Where it has not, the walk goes on from there. Where
+`E` has changed sign at the new angle, beyond its error, the foot is between the two and is
+found as [a block's foot](#how-the-feet-are-found) is, with the least slope
+`g - κ h - M3 h² / 2` of a step `h`. Where it has not, the walk goes on from there.
+
+**Where `E` is within its error of zero at an angle**, whether the angle given or one the
+walk has reached, no change of sign is shown and the foot is not shown to lie on either
+side. It is within `ρ = 2 (|E| + e0) / g` of that angle provided the slope is shown over
+that whole distance: within `x` of the angle the slope loses no more than
+`(|E''| + 4 e0) x + M3 x² / 2`, and where that is at most `g / 2` at `x = ρ`, the slope is at
+least `g / 2` throughout, `E` changes by `|E| + e0` on the way, and the foot is inside. The
+bound written is `ρ`. **Where the slope cannot be shown that far, the point is unresolved.**
+That is the case beside a cusp of the evolute, where the slope falls away as the square of
+the angle: an earlier build divided by the slope at one end of a step and wrote an enclosure
+that reached past the step and missed the foot, which the first consumer's review found.
+Where
 `w E'` is no longer above `e0`, the fold is enclosed: with `q = |E''| - 4 e0` above zero and
 `ρ = 2 (|E'| + e0) / q` so small that `M3 ρ ≤ q`, `E'` changes by at least `ρ q / 2` over
 `ρ` and so passes through zero within `ρ` of the angle; and otherwise the point is
 unresolved. `E'` and `E''` are computed to within `e0` and `4 e0`.
+
+**At an angle given within the slope's error of a fold**, the sign of the slope there cannot
+be told, and so neither can whether the angle is on a stretch at all. The call answers the
+fold it can enclose: `held-locus-end`, at the angle given, with the bound that holds the
+fold. It does not walk on to a foot or a second fold that a stretch on one side of that
+fold would have.
 
 The direction is taken from the signs of `E` and `E'` and not from their product, which is
 the square of a length and underflows at small scales: the scale sweep found that.
@@ -311,7 +336,7 @@ numbers give. `angles[i]` is the angle of the point's foot at the first state.
 | | | |
 | --- | --- | --- |
 | 0 | `follow-foot` | At every state of the path there is a foot of the kind, moving continuously, from the foot at the first state to the one written for the second: its angle, the bound, its coordinates and its distance at the second state |
-| 1 | `follow-not-certified` | That was not shown. **It is not a finding that the foot is lost**: the caller asks `held-foot!` at the second state. Nothing but the report is written |
+| 1 | `follow-not-certified` | That was not shown. **It is not a finding that the foot is lost**: the caller asks `held-foot!` at the second state. The places of its answer are written as not numbers |
 | 2 | `follow-not-held` | A quantity is too large to hold at some state |
 
 **The foot at the first state is `held-foot!`'s answer there from `angles[i]`.** Where that
@@ -345,8 +370,9 @@ two states is such a segment; a caller follows it in two.
 
 ### Outcomes of the two calls
 
-As `feet!`'s, with `EllipseBadKind` for a kind that is neither of the two, asked after the
-values are found finite and before the ellipse's radii. An angle given that is not finite is
+As `feet!`'s, with `EllipseBadKind` for a kind that is neither of the two, asked last:
+after the sizes, the tolerance, every number being finite, the ellipse's own included, its
+radii and its rotation. An angle given that is not finite is
 `EllipseNonFinite`. `out` that is the ellipse, the points or the angles, and `reports` that
 is `kinds`, are `EllipseOutputAliased`. Nothing is allocated.
 
@@ -363,7 +389,7 @@ eight doubles a point, a bound on the error of each. `reports` is one number:
 | | | |
 | --- | --- | --- |
 | 0 | `derivative-given` | The eight derivatives and their bounds are written |
-| 1 | `derivative-not-shown` | The slope `E'` at the angle is within its error of zero: the point is on the evolute or as near it as the arithmetic's error reaches, where two feet are one and the angle has no derivative. Nothing but the report is written |
+| 1 | `derivative-not-shown` | The slope `E'` at the angle is within its error of zero: the point is on the evolute or as near it as the arithmetic's error reaches, where two feet are one and the angle has no derivative. The places of its answer are written as not numbers, the bounds with them |
 | 2 | `derivative-not-held` | A quantity, a derivative or a bound is too large to hold |
 
 **The cosine and the sine are two numbers here, as everywhere in this module.** The
@@ -432,7 +458,7 @@ It is a radius, above zero, with no sign: the side the ellipse curves to is the 
 | | | |
 | --- | --- | --- |
 | 0 | `curvature-given` | The six numbers are written |
-| 1 | `curvature-not-held` | The radius, a derivative or a quantity on the way to one is too large to hold, or the radius too small. Nothing but the report is written |
+| 1 | `curvature-not-held` | The radius, a derivative or a quantity on the way to one is too large to hold, or the radius too small. The places of its answer are written as not numbers |
 
 ### The unit tangent
 
@@ -456,7 +482,7 @@ The rates do not depend on the sense. `reports` is one number an angle:
 | | | |
 | --- | --- | --- |
 | 0 | `tangent-given` | The twelve numbers are written |
-| 1 | `tangent-not-held` | A derivative or a quantity on the way to one is too large to hold. Nothing but the report is written |
+| 1 | `tangent-not-held` | A derivative is too large to hold. The places of its answer are written as not numbers |
 
 The derivative in the rotation as an angle is the caller's, as for
 [the derivatives of a foot's angle](#the-derivatives-of-a-foots-angle): `-s` times the one in
@@ -481,11 +507,17 @@ difference of two terms, `2 a² sin²` and `b² cos²` in the first, which cance
 derivative passes through zero: their bounds are of the size of the terms, not of the
 difference.
 
-**Why.** Nothing is squared before it is scaled. The radii are divided by the greater of
-the two, `m`; the length of `(a sin, b cos) / m`, and the length of the pair, are each
-taken as their larger number times the root of one plus a square at most one. Every other
-step is a product or a quotient of numbers each of fewer than twenty roundings, and the
-whole is fewer than sixty-four, each of `2^-53` relatively: `2^-47`. The difference of the
+**Why.** Nothing is squared before it is scaled, and **no product is rounded before it is
+whole**. The radii are divided by the greater of the two, `m`. The sine, the cosine, the
+length of `(a sin, b cos) / m` and the length of the pair are each kept as a fraction
+between a half and one and a power of two; a number written is a product of such
+fractions with their exponents added, put together once, at the end. So a sine of
+`5 × 10^-324`, which cannot be squared or multiplied by anything below one, loses nothing
+on the way to a derivative that is an ordinary number. *As built first*, the products were
+formed as doubles in an order chosen by hand, and the first consumer's review found two
+that passed through numbers too small to be normal at such an angle. Every step is a
+product or a quotient of numbers each of fewer than twenty roundings, and the whole is
+fewer than sixty-four, each of `2^-53` relatively: `2^-47`. The difference of the
 radii is taken before either is divided, so a near circle loses nothing. The sine and the
 cosine are the platform's, under [the one assumption](#the-one-assumption-about-the-platform).
 The angle is taken as the double it is.

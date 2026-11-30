@@ -63,6 +63,12 @@ power each output moves, and each run is put in a class:
 ranges it holds over, and the roster fails when a run leaves its declared class in either
 direction.
 
+**Every entry is run again at six scales from 2^-1074 to 2^-1030**, where a problem of
+ordinary numbers is one of numbers too small to be normal. Such a number is an exact input
+wherever the scaling has not rounded it, and an entry whose inputs have few enough places
+is run; nothing is declared of these runs but that none is `:wrong`. A product formed
+before its factors are brought into range shows here, and nowhere in the sweep above.
+
 A predicate is the hard case and the reason to have this from the start: an orientation
 test computed as a difference of products gives a sign that the sweep will show changing
 with scale as its products underflow, long before a module's own tests would.

@@ -1,6 +1,7 @@
 (cl:defpackage #:coalton-geometry/conic/ellipse
   (:use #:coalton #:coalton-prelude)
-  (:import-from #:coalton-geometry/internal/scaled #:finite? #:length-of)
+  (:import-from #:coalton-geometry/internal/scaled #:finite? #:split-binary #:scale-binary #:times #:over #:times-split
+                #:over-split #:direction-split #:direction)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:math #:coalton/math))
   (:export #:FeetSearch #:make-feet-search
            #:EllipseError #:EllipseOutputAliased
@@ -724,7 +725,16 @@
          (fold-end! store i at (zero? pass) out reports)
          (arr:set! state s-done 1))
         ((<= (abs e) (* e0 kept-up))
-         (write-held! store i held-foot at (* (/ (+ (abs e) e0) gain) kept-up) out reports)
+         ;; E is within its error of zero here, and its slope is at least gain. Within x of here the slope has
+         ;; lost no more than (|E''| + 4 e0) x + m3 x^2 / 2. Where that is no more than half of gain out to
+         ;; twice (|e| + e0) / gain, the slope is at least gain / 2 that far, E changes by |e| + e0 on the way,
+         ;; and the foot is inside. Where it is not, as beside a cusp of the evolute, where the slope falls away
+         ;; to nothing, no slope is shown over an enclosure and none is written.
+         (let radius = (* (/ (* 2.0d0 (+ (abs e) e0)) gain) kept-up))
+         (let lost = (* (+ (* (+ (abs dde) (* 4.0d0 e0)) radius) (* (* 0.5d0 m3) (* radius radius))) kept-up))
+         (if (<= lost (* 0.5d0 gain))
+             (write-held! store i held-foot at radius out reports)
+             (write-held! store i held-unresolved at 0.0d0 out reports))
          (arr:set! state s-done 1))
         (True
          ;; The foot is at at - e / de. Toward it the slope can lose kappa for each unit of the angle,
@@ -752,7 +762,13 @@
               ;; Still short of the foot, beyond the error: walk on.
               ((and (> (abs e-next) (* e0 kept-up)) (== (> e-next 0.0d0) (> e 0.0d0)))
                (arr:set! num n-at next))
-              ;; The foot is between the two, where E is monotone with slope at least lam.
+              ;; Within its error of zero at the step's far end, with no change of sign shown: the foot is not shown
+              ;; to be between the two, and the slope shown on this step is not shown beyond it. The far end is
+              ;; judged in its own right, on the next pass, by the slope there.
+              ((<= (abs e-next) (* e0 kept-up))
+               (arr:set! num n-at next))
+              ;; E has changed sign beyond its error: the foot is between the two, where E is monotone with slope
+              ;; at least lam.
               (True
                (arr:set! num n-bl (min at next))
                (arr:set! num n-br (max at next))
@@ -786,12 +802,12 @@
       (return EllipseNonFinite))
     (unless (all-finite? froms)
       (return EllipseNonFinite))
-    (for ((k 0 (+ k 1))) :while (< k count)
-      (unless (or (== (arr:aref kinds k) kind-least) (== (arr:aref kinds k) kind-greatest))
-        (return EllipseBadKind)))
     (let loaded = (load-ellipse! store ellipse))
     (unless (== loaded EllipseSuccess)
       (return loaded))
+    (for ((k 0 (+ k 1))) :while (< k count)
+      (unless (or (== (arr:aref kinds k) kind-least) (== (arr:aref kinds k) kind-greatest))
+        (return EllipseBadKind)))
     (arr:set! num n-step step)
     (for ((i 0 (+ i 1))) :while (< i count)
       (one-held! store points froms kinds i out reports))
@@ -1017,15 +1033,15 @@
       (return EllipseBadTolerance))
     (unless (and (all-finite? points-from) (all-finite? points-to) (all-finite? angles))
       (return EllipseNonFinite))
-    (for ((k 0 (+ k 1))) :while (< k count)
-      (unless (or (== (arr:aref kinds k) kind-least) (== (arr:aref kinds k) kind-greatest))
-        (return EllipseBadKind)))
     (let first = (load-ellipse! store from))
     (unless (== first EllipseSuccess)
       (return first))
     (let second = (load-ellipse! store to))
     (unless (== second EllipseSuccess)
       (return second))
+    (for ((k 0 (+ k 1))) :while (< k count)
+      (unless (or (== (arr:aref kinds k) kind-least) (== (arr:aref kinds k) kind-greatest))
+        (return EllipseBadKind)))
     (when (pair-through-zero? from to)
       (return EllipseBadRotation))
     (arr:set! num n-step step)
@@ -1165,37 +1181,72 @@
       (arr:set! out (+ (* width i) k) math:nan))
     (arr:set! reports i report))
 
+  (inline)
+  (declare twice-square-less-square (F64 * IFix * F64 * IFix -> F64 * IFix))
+  (define (twice-square-less-square p e q k)
+    "2 (p 2^e)^2 - (q 2^k)^2, as a number and the exponent it is to be raised by: the two squares are brought to the larger one's exponent before they are subtracted, so that neither is lost where both are too small to be normal."
+    ;; Only the smaller square is moved: one number put together in an inlined body, not two.
+    (let first-larger = (cond ((zero? p) False) ((zero? q) True) (True (>= e k))))
+    (let moved = (if first-larger (scale-binary (* q q) (* 2 (- k e))) (scale-binary (* p p) (* 2 (- e k)))))
+    (values (if first-larger (- (* 2.0d0 (* p p)) moved) (- (* 2.0d0 moved) (* q q)))
+            (* 2 (if first-larger e k))))
+
   (declare one-curvature! (arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
   (define (one-curvature! ellipse angles i out reports)
-    "The radius of curvature at the angle numbered i, and its derivatives. With m the greater radius, the radii are taken as parts of it, and h is the length of (a sin, b cos) in those parts: the radius is k^(1/2) m h^3 over the product of the parts."
+    "The radius of curvature at the angle numbered i, and its derivatives. With m the greater radius, the radii are taken as parts of it, and h is the length of (a sin, b cos) in those parts: the radius is k^(1/2) m h^3 over the product of the parts. The sine, the cosine, h and the pair's length are each a fraction and an exponent, and each number written is a product rounded once, so that a sine too small to be squared, or to be multiplied by anything small, loses nothing."
     (let a = (arr:aref ellipse 2))
     (let b = (arr:aref ellipse 3))
-    (let c = (arr:aref ellipse 4))
-    (let s = (arr:aref ellipse 5))
     (let m = (max a b))
     (let a-part = (/ a m))
     (let b-part = (/ b m))
     (let least = (min a-part b-part))
     (let angle = (arr:aref angles i))
-    (let sine = (sin angle))
-    (let cosine = (cos angle))
-    (let h = (length-of (* a-part sine) (* b-part cosine)))
-    (let root-k = (length-of c s))
-    ;; The radius over the pair's length. Each factor is in range wherever the radius itself is.
-    (let core = (* (* (/ h least) h) (* h m)))
-    (let b-over-a = (* (/ b a) cosine))
-    (let a-over-b = (* (/ a b) sine))
-    (let base = (* 6 i))
-    (arr:set! out base (* core root-k))
+    (let (values sine-part sine-exponent) = (split-binary (sin angle)))
+    (let (values cosine-part cosine-exponent) = (split-binary (cos angle)))
+    (let (values u-part u-exponent) = (times sine-part sine-exponent a-part))
+    (let (values v-part v-exponent) = (times cosine-part cosine-exponent b-part))
+    (let b-over-a = (/ b a))
+    (let a-over-b = (/ a b))
+    ;; Radii so far apart that one is nothing beside the other, or their ratio cannot be held, are beyond what
+    ;; is promised: nothing is given.
+    (unless (and (and (finite? b-over-a) (finite? a-over-b)) (and (> least 0.0d0) (or (nonzero? u-part) (nonzero? v-part))))
+      (return (no-shape! i 6 curvature-not-held out reports)))
+    (let (values _tx _ty h-part h-exponent) = (direction-split u-part u-exponent v-part v-exponent))
+    (let (values c-unit s-unit k-part k-exponent) = (direction (arr:aref ellipse 4) (arr:aref ellipse 5)))
+    ;; The radius over the pair's length: (h / least) h (h m).
+    (let (values c1 d1) = (over h-part h-exponent least))
+    (let (values c2 d2) = (times-split c1 d1 h-part h-exponent))
+    (let (values c3 d3) = (times-split c2 d2 h-part h-exponent))
+    (let (values core-part core-exponent) = (times c3 d3 m))
+    (let (values r-part r-exponent) = (times-split core-part core-exponent k-part k-exponent))
     ;; In the radii: k^(1/2) g^(1/2) (2 a^2 sin^2 - b^2 cos^2) / (a^2 b), and the same with the radii exchanged.
-    (arr:set! out (+ base 1) (* (* (/ h b-part) (- (* 2.0d0 (* sine sine)) (* b-over-a b-over-a))) root-k))
-    (arr:set! out (+ base 2) (* (* (/ h a-part) (- (* 2.0d0 (* cosine cosine)) (* a-over-b a-over-b))) root-k))
-    ;; In the angle: 3 k^(1/2) g^(1/2) (a^2 - b^2) sin cos / (a b).
-    (arr:set! out (+ base 3)
-              (* (* (* (* 3.0d0 (* (/ h least) (* (/ (- a b) m) (+ a-part b-part)))) (* sine cosine)) m) root-k))
+    (let (values wc-part wc-exponent) = (times cosine-part cosine-exponent b-over-a))
+    (let (values ws-part ws-exponent) = (times sine-part sine-exponent a-over-b))
+    (let (values in-a in-a-exponent) = (twice-square-less-square sine-part sine-exponent wc-part wc-exponent))
+    (let (values in-b in-b-exponent) = (twice-square-less-square cosine-part cosine-exponent ws-part ws-exponent))
+    (let (values a1 e1) = (over h-part h-exponent b-part))
+    (let (values a2 e2) = (times a1 (+ e1 in-a-exponent) in-a))
+    (let (values a3 e3) = (times-split a2 e2 k-part k-exponent))
+    (let (values b1 f1) = (over h-part h-exponent a-part))
+    (let (values b2 f2) = (times b1 (+ f1 in-b-exponent) in-b))
+    (let (values b3 f3) = (times-split b2 f2 k-part k-exponent))
+    ;; In the angle: 3 k^(1/2) g^(1/2) (a^2 - b^2) sin cos / (a b). The difference of the radii is taken before
+    ;; either is divided.
+    (let (values t1 g1) = (times c1 d1 (* 3.0d0 (* (/ (- a b) m) (+ a-part b-part)))))
+    (let (values t2 g2) = (times-split t1 g1 sine-part sine-exponent))
+    (let (values t3 g3) = (times-split t2 g2 cosine-part cosine-exponent))
+    (let (values t4 g4) = (times t3 g3 m))
+    (let (values t5 g5) = (times-split t4 g4 k-part k-exponent))
     ;; In the cosine and the sine: the radius times each over k.
-    (arr:set! out (+ base 4) (* core (/ c root-k)))
-    (arr:set! out (+ base 5) (* core (/ s root-k)))
+    (let (values p1 q1) = (times core-part core-exponent c-unit))
+    (let (values p2 q2) = (times core-part core-exponent s-unit))
+    (let base = (* 6 i))
+    (arr:set! out base (scale-binary r-part r-exponent))
+    (arr:set! out (+ base 1) (scale-binary a3 e3))
+    (arr:set! out (+ base 2) (scale-binary b3 f3))
+    (arr:set! out (+ base 3) (scale-binary t5 g5))
+    (arr:set! out (+ base 4) (scale-binary p1 q1))
+    (arr:set! out (+ base 5) (scale-binary p2 q2))
     (for ((j 0 (+ j 1))) :while (< j 6)
       (unless (finite? (arr:aref out (+ base j)))
         (return (no-shape! i 6 curvature-not-held out reports))))
@@ -1233,46 +1284,49 @@
   (declare one-tangent! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64
                          * arr:LispArray UFix -> Void))
   (define (one-tangent! ellipse angles senses i out reports)
-    "The unit tangent at the angle numbered i in the sense given, and its derivatives. The tangent before the pair is (-a sin, b cos) over its length; the pair turns it; and a unit vector's derivative is the vector a quarter turn on times the rate at which it turns."
+    "The unit tangent at the angle numbered i in the sense given, and its derivatives. The tangent before the pair is (-a sin, b cos) over its length; the pair turns it; and a unit vector's derivative is the vector a quarter turn on times the rate at which it turns. Each rate is a product rounded once."
     (let a = (arr:aref ellipse 2))
     (let b = (arr:aref ellipse 3))
-    (let c = (arr:aref ellipse 4))
-    (let s = (arr:aref ellipse 5))
     (let m = (max a b))
     (let a-part = (/ a m))
     (let b-part = (/ b m))
     (let least = (min a-part b-part))
     (let angle = (arr:aref angles i))
-    (let sine = (sin angle))
-    (let cosine = (cos angle))
-    (let u = (* a-part sine))
-    (let v = (* b-part cosine))
-    (let h = (length-of u v))
-    (let tx = (negate (/ u h)))
-    (let ty = (/ v h))
-    (let root-k = (length-of c s))
-    (let c-unit = (/ c root-k))
-    (let s-unit = (/ s root-k))
+    (let (values sine-part sine-exponent) = (split-binary (sin angle)))
+    (let (values cosine-part cosine-exponent) = (split-binary (cos angle)))
+    (let (values u-part u-exponent) = (times sine-part sine-exponent a-part))
+    (let (values v-part v-exponent) = (times cosine-part cosine-exponent b-part))
+    (unless (or (nonzero? u-part) (nonzero? v-part))
+      (return (no-shape! i 12 tangent-not-held out reports)))
+    (let (values ux uy h-part h-exponent) = (direction-split u-part u-exponent v-part v-exponent))
+    (let (values c-unit s-unit k-part k-exponent) = (direction (arr:aref ellipse 4) (arr:aref ellipse 5)))
+    (let tx = (negate ux))
     (let sense = (arr:aref senses i))
-    (let wx = (* sense (- (* c-unit tx) (* s-unit ty))))
-    (let wy = (* sense (+ (* s-unit tx) (* c-unit ty))))
-    ;; The length of the tangent before the pair, in the caller's own units.
-    (let size = (* h m))
+    (let wx = (* sense (- (* c-unit tx) (* s-unit uy))))
+    (let wy = (* sense (+ (* s-unit tx) (* c-unit uy))))
+    ;; The rates of turning: b sin cos / g, -a sin cos / g, a b / g, -s / k and c / k, with g = a^2 sin^2 + b^2 cos^2,
+    ;; which is (h m)^2.
+    (let (values n1 e1) = (times-split sine-part sine-exponent cosine-part cosine-exponent))
+    (let (values n2 e2) = (over-split n1 e1 h-part h-exponent))
+    (let (values n3 e3) = (over-split n2 e2 h-part h-exponent))
+    (let (values n4 e4) = (over n3 e3 m))
+    (let (values ra re) = (times n4 e4 b-part))
+    (let (values rb rf) = (times n4 e4 (negate a-part)))
+    (let (values g1 f1) = (over-split least 0 h-part h-exponent))
+    (let (values g2 f2) = (over-split g1 f1 h-part h-exponent))
+    (let (values k1 l1) = (over-split (negate s-unit) 0 k-part k-exponent))
+    (let (values k2 l2) = (over-split c-unit 0 k-part k-exponent))
     (let base = (* 12 i))
     (arr:set! out base wx)
     (arr:set! out (+ base 1) wy)
-    ;; The rates of turning: b sin cos / g, -a sin cos / g, a b / g, -s / k and c / k, with g = a^2 sin^2 + b^2 cos^2.
-    (turned! out (+ base 2) wx wy (* ty (/ sine size)))
-    (turned! out (+ base 4) wx wy (* tx (/ cosine size)))
-    (turned! out (+ base 6) wx wy (/ (/ least h) h))
-    (turned! out (+ base 8) wx wy (negate (/ s-unit root-k)))
-    (turned! out (+ base 10) wx wy (/ c-unit root-k))
+    (turned! out (+ base 2) wx wy (scale-binary ra re))
+    (turned! out (+ base 4) wx wy (scale-binary rb rf))
+    (turned! out (+ base 6) wx wy (scale-binary g2 f2))
+    (turned! out (+ base 8) wx wy (scale-binary k1 l1))
+    (turned! out (+ base 10) wx wy (scale-binary k2 l2))
     (for ((j 0 (+ j 1))) :while (< j 12)
       (unless (finite? (arr:aref out (+ base j)))
         (return (no-shape! i 12 tangent-not-held out reports))))
-    ;; A pair too long for its length to be held would be turned into no direction at all, and every number finite.
-    (unless (finite? root-k)
-      (return (no-shape! i 12 tangent-not-held out reports)))
     (arr:set! reports i tangent-given))
 
   (declare tangent! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix

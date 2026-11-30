@@ -6,12 +6,17 @@ Each is one edit to the source of held-foot! or follow-foot! that a reader could
 and that still compiles. Each is applied alone and must be noticed by the checks.
 
 One was planted, missed twice, and taken out: a stretch of a segment certified with nothing, in
-the slope's own margin, for how the slope changes with the state. It changes no report. The
-test that the equation has opposite signs at the window's ends still carries that change, and
-since the window is at most half a unit of angle wide, passing it leaves the slope at least
-half of what the planted margin claims: a foot still persists wherever the planted source says
-one does. All it can do is halve the slope the last bound is divided by, and that bound has
-four times the room.
+the slope's own margin, for how the slope changes with the state. It makes no report false: a
+segment can pass from not certified to certified, and a foot still persists wherever the planted
+source says one does. The argument is the reviewer's. Write g' for the gain without the change D.
+The test at the window's ends still carries D, and from it D < g'^2 / (4 M2) <= g' / 4. The slope
+falls by no more than M2 for each unit of angle, so across a window of half-width r' it is at least
+g' - D - M2 h at h from the middle, and integrating that across the window gives a change of at
+least r' (3 g' / 4 - D) >= r' g' / 2, which is more than the window's ends need. A flat bound of
+half the slope would give only half of that, and is not the argument. The last bound, which is
+divided by the planted slope, can be understated by up to two; that it has room is measured and
+not derived: the reviewer's worst error was 0.235 of the bound written on the clean source, and
+0.035 under the plant.
 """
 
 SOURCE = "src/conic/ellipse.ct"

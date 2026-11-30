@@ -98,6 +98,21 @@ written down.
   original program.
 - **The compiler's warnings fail the build here.** It once went on after one and returned
   wrong numbers.
+- **An order of products chosen by hand is wrong for some input.** Three routines each
+  formed a product or a length as a double on the way to an answer, and each had an input
+  for which that double was too small to be a normal number and the answer was not. Keep
+  each factor as a fraction and an exponent, with `times`, `over` and `direction` of
+  `internal/scaled`, and put a number together once. Never divide by a length that was put
+  together first.
+- **A fixture among the smallest numbers there are, and the sweep at those scales, belong
+  to every routine.** A number too small to be normal is still an exact input. The reviews
+  that found the three above used them, and the first tests did not.
+- **A number put together from a fraction and an exponent is used where it is made.** Held
+  in a name and used twice, or passed on to another of these helpers, it was measured to be
+  allocated on the pinned compiler; so was a helper that put two together. Where a value is
+  needed twice it waits in a place of the output until the numbers made from it are written.
+- **A plant's `TESTS` name the tests of every call that runs the planted line.** A plant in
+  a routine that several calls share is watched only by all of them.
 - **`when` and `unless` return nothing.** A branch of a `cond` beside them cannot return a
   value; wrap it.
 - **A struct's field is read as `(.x p)`**, with no package prefix, and is not a symbol to

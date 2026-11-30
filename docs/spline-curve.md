@@ -242,8 +242,8 @@ to the left of `ŵ`. A curve of degree one has `κ = 0` and needs no third contr
 | | | |
 | --- | --- | --- |
 | 0 | `end-given` | The seventeen numbers are written |
-| 1 | `end-no-direction` | `P0` and `P1` are one point, bit for bit: the curve leaves the end with no speed. It may still have a direction there; this call does not look for it. Nothing but the report is written |
-| 2 | `end-not-held` | A difference of control points, the curvature or a derivative is too large to hold. Nothing but the report is written |
+| 1 | `end-no-direction` | `P0` and `P1` are one point, bit for bit: the curve leaves the end with no speed. It may still have a direction there; this call does not look for it. The seventeen places are written as not numbers |
+| 2 | `end-not-held` | A difference of control points, the curvature or a derivative is too large to hold. The seventeen places are written as not numbers |
 
 **What is promised.** Each number given is within its bound, and `2^-1060` besides:
 
@@ -257,8 +257,12 @@ to the left of `ŵ`. A curve of degree one has `κ = 0` and needs no third contr
 
 The bound on `κ` is of the size of the two legs and not of `κ`: where the three control
 points are nearly in a line, `L1 × L2` is a difference of two products that nearly cancel.
-A length is its larger number times the root of one plus a square at most one, so nothing
-is squared that could overflow, and `|L1|` is divided by one power at a time.
+The two legs are each taken as a direction and a length, the length a fraction and a
+power of two; `κ` and each derivative is a product of fractions with the exponents added,
+put together once. No factor on the way is smaller or larger than the number it is on the
+way to, whichever of the legs is the short one: an order of divisions chosen by hand was
+wrong for control points above `2^520`, and its replacement was wrong for a second leg
+`2^-1050` of the first, which the first consumer's review found.
 
 **Why the formula.** With clamped knots the curve's first derivative at the end is
 `p L1 / d1` and its second is `(p (p - 1) / d1) (L2 / d2 - L1 / d1)`; the cross product of

@@ -1,6 +1,6 @@
 (cl:defpackage #:coalton-geometry/spline/curve
   (:use #:coalton #:coalton-prelude)
-  (:import-from #:coalton-geometry/internal/scaled #:finite? #:split-binary #:scale-binary #:add-binary #:length-of)
+  (:import-from #:coalton-geometry/internal/scaled #:finite? #:split-binary #:scale-binary #:add-binary #:times #:times-split #:over-split #:direction)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:cell #:coalton/cell) (#:math #:coalton/math)
                     (#:basis #:coalton-geometry/spline/basis))
   (:export #:evaluate! #:evaluate-batch!
@@ -220,24 +220,26 @@
     (let l1y = (- (arr:aref controls (+ at1 1)) (arr:aref controls (+ at0 1))))
     (when (and (zero? l1x) (zero? l1y))
       (return (no-end! i end-no-direction out reports)))
-    (let length = (length-of l1x l1y))
-    (let wx = (/ l1x length))
-    (let wy = (/ l1y length))
+    (unless (and (finite? l1x) (finite? l1y))
+      (return (no-end! i end-not-held out reports)))
+    ;; The direction, and the first leg's length as a fraction and an exponent: it is never one number, so a leg too
+    ;; short to be a normal number is not rounded before something is divided by it.
+    (let (values wx wy l-part l-exponent) = (direction l1x l1y))
     (let base = (* 17 i))
     (arr:set! out base wx)
     (arr:set! out (+ base 1) wy)
     ;; A unit vector's derivative in a point it is drawn to: across itself, over the length. In the end's own
     ;; control point, then in the next.
-    (let across-x = (/ (negate wy) length))
-    (let across-y = (/ wx length))
-    (arr:set! out (+ base 3) (* wy across-x))
-    (arr:set! out (+ base 4) (negate (* wx across-x)))
-    (arr:set! out (+ base 5) (* wy across-y))
-    (arr:set! out (+ base 6) (negate (* wx across-y)))
-    (arr:set! out (+ base 7) (negate (* wy across-x)))
-    (arr:set! out (+ base 8) (* wx across-x))
-    (arr:set! out (+ base 9) (negate (* wy across-y)))
-    (arr:set! out (+ base 10) (* wx across-y))
+    ;; Each is a product of two numbers of the direction over the length's fraction, brought to its size once.
+    (let down = (negate l-exponent))
+    (arr:set! out (+ base 3) (scale-binary (/ (* wy (negate wy)) l-part) down))
+    (arr:set! out (+ base 4) (scale-binary (/ (* wx wy) l-part) down))
+    (arr:set! out (+ base 5) (scale-binary (/ (* wy wx) l-part) down))
+    (arr:set! out (+ base 6) (scale-binary (/ (negate (* wx wx)) l-part) down))
+    (arr:set! out (+ base 7) (scale-binary (/ (* wy wy) l-part) down))
+    (arr:set! out (+ base 8) (scale-binary (/ (negate (* wx wy)) l-part) down))
+    (arr:set! out (+ base 9) (scale-binary (/ (negate (* wy wx)) l-part) down))
+    (arr:set! out (+ base 10) (scale-binary (/ (* wx wx) l-part) down))
     (cond
       ((== p 1)
        ;; A curve of degree one is its legs: no curvature, and no third control point need exist.
@@ -248,31 +250,44 @@
        (let at2 = (* 2 (end-control handle end 2)))
        (let l2x = (- (arr:aref controls at2) (arr:aref controls at1)))
        (let l2y = (- (arr:aref controls (+ at2 1)) (arr:aref controls (+ at1 1))))
+       (unless (and (finite? l2x) (finite? l2y))
+         (return (no-end! i end-not-held out reports)))
        (let d1 = (if (== end end-first)
                      (- (arr:aref knots (+ p 1)) (arr:aref knots p))
                      (- (arr:aref knots (- last p)) (arr:aref knots (- (- last p) 1)))))
        (let d2 = (if (== end end-first)
                      (- (arr:aref knots (+ p 2)) (arr:aref knots p))
                      (- (arr:aref knots (- last p)) (arr:aref knots (- (- last p) 2)))))
-       (let weight = (* (/ (math:integral->num (- p 1)) (math:integral->num p)) (/ d1 d2)))
-       ;; The unit direction across the second leg: L1 x L2 over |L1|.
-       (let turn = (- (* wx l2y) (* wy l2x)))
-       ;; The weight over the length once. Each other factor is divided by the length itself before it meets this
-       ;; one, so that no product is smaller than the number it is on the way to.
-       (let scale = (/ weight length))
-       (arr:set! out (+ base 2) (* (/ turn length) scale))
-       ;; In the end's control point: weight ((-L2y, L2x) + 3 turn w) / |L1|^3. In the third: weight (-w_y, w_x) / |L1|^2.
-       ;; In the next: what is left, since the three sum to nothing.
-       (let end-x = (* (/ (/ (+ (negate l2y) (* (* 3.0d0 turn) wx)) length) length) scale))
-       (let end-y = (* (/ (/ (+ l2x (* (* 3.0d0 turn) wy)) length) length) scale))
-       (let third-x = (* (/ (negate wy) length) scale))
-       (let third-y = (* (/ wx length) scale))
-       (arr:set! out (+ base 11) end-x)
-       (arr:set! out (+ base 12) end-y)
-       (arr:set! out (+ base 13) (negate (+ end-x third-x)))
-       (arr:set! out (+ base 14) (negate (+ end-y third-y)))
-       (arr:set! out (+ base 15) third-x)
-       (arr:set! out (+ base 16) third-y)))
+       (let (values weight-part weight-exponent)
+         = (split-binary (* (/ (math:integral->num (- p 1)) (math:integral->num p)) (/ d1 d2))))
+       ;; The second leg as its direction and its length, a fraction and an exponent; nothing where it is no leg.
+       ;; The curvature is weight |L2| turn / |L1|^2 with turn the first direction across the second; in the end's
+       ;; control point it is weight |L2| ((-y2, x2) + 3 turn w) / |L1|^3; in the third, weight (-w_y, w_x) / |L1|^2;
+       ;; in the next, what is left, since the three sum to nothing. Each is a product of fractions with the exponents
+       ;; added, rounded once: no factor on the way is smaller or larger than the number it is on the way to.
+       (let (values w1 e1) = (over-split weight-part weight-exponent l-part l-exponent))
+       (let (values w2 e2) = (over-split w1 e1 l-part l-exponent))
+       (let (values w3 e3) = (over-split w2 e2 l-part l-exponent))
+       (arr:set! out (+ base 15) (scale-binary (* w2 (negate wy)) e2))
+       (arr:set! out (+ base 16) (scale-binary (* w2 wx) e2))
+       (if (and (zero? l2x) (zero? l2y))
+           (progn
+             (arr:set! out (+ base 2) 0.0d0)
+             (arr:set! out (+ base 11) 0.0d0)
+             (arr:set! out (+ base 12) 0.0d0))
+           (progn
+             (let (values x2 y2 m-part m-exponent) = (direction l2x l2y))
+             (let turn = (- (* wx y2) (* wy x2)))
+             (let (values k1 f1) = (times-split w2 e2 m-part m-exponent))
+             (let (values k2 f2) = (times k1 f1 turn))
+             (let (values k3 f3) = (times-split w3 e3 m-part m-exponent))
+             (let (values k4 f4) = (times k3 f3 (+ (negate y2) (* (* 3.0d0 turn) wx))))
+             (let (values k5 f5) = (times k3 f3 (+ x2 (* (* 3.0d0 turn) wy))))
+             (arr:set! out (+ base 2) (scale-binary k2 f2))
+             (arr:set! out (+ base 11) (scale-binary k4 f4))
+             (arr:set! out (+ base 12) (scale-binary k5 f5))))
+       (arr:set! out (+ base 13) (negate (+ (arr:aref out (+ base 11)) (arr:aref out (+ base 15)))))
+       (arr:set! out (+ base 14) (negate (+ (arr:aref out (+ base 12)) (arr:aref out (+ base 16)))))))
     (for ((k 0 (+ k 1))) :while (< k 17)
       (unless (finite? (arr:aref out (+ base k)))
         (return (no-end! i end-not-held out reports))))

@@ -25,6 +25,14 @@
   "Intervals of rationals that hold the sine and the cosine of the rational X, each narrower than 2^-150. The series
 is summed while its terms matter, and what is left is below the term after the last, since by then they fall by more
 than half at each step."
+  ;; Below 2^-60 a width of 2^-150 of one is nothing beside the sine itself, so there the sine is enclosed
+  ;; relatively, by two terms of its series and the third: it lies between x - x^3 / 6 and that plus x^5 / 120,
+  ;; and the cosine between 1 - x^2 / 2 and that plus x^4 / 24.
+  (when (< (abs x) (expt 2 -60))
+    (return-from exact-sine-cosine
+      (let* ((square (* x x)) (two-terms (* x (- 1 (/ square 6)))) (three (+ two-terms (/ (* x square square) 120)))
+             (cosine (- 1 (/ square 2))))
+        (values (iv (min two-terms three) (max two-terms three)) (iv cosine (+ cosine (/ (* square square) 24)))))))
   (let ((sine 0) (cosine 0) (term 1) (k 0) (bound (expt 2 -160)))
     ;; term is x^k / k!, and goes to the cosine or the sine with the sign of its place.
     (loop

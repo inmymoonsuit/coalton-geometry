@@ -237,12 +237,40 @@ by 2^-40 each way, and the quantity moves by its derivative times that, to the s
   (multiple-value-bind (radii tangents radius-reports tangent-reports)
       (parabola-shape-check "a parameter too far out" (doubles 1d-200 0d0 0d0 0d0) (doubles 1d200) (doubles 1d0) record)
     (declare (ignore radii tangents))
-    (assert (and (= (aref radius-reports 0) parabola:curvature-not-held) (= (aref tangent-reports 0) parabola:tangent-not-held))))
+    ;; The radius there is beyond the format. The tangent is not: it is the axis's direction to the last place, and
+    ;; it is given.
+    (assert (and (= (aref radius-reports 0) parabola:curvature-not-held) (= (aref tangent-reports 0) parabola:tangent-given))))
+  ;; A focus too far from the vertex for the distance between them to be one number: the radius of curvature is too
+  ;; large to hold, and the tangent, which needs only the direction and how small one over that distance is, is given.
   (multiple-value-bind (radii tangents radius-reports tangent-reports)
       (parabola-shape-check "a focus too far from the vertex" (doubles 1.5d308 1.5d308 0d0 0d0) (doubles 3d0) (doubles 1d0) record)
     (declare (ignore radii tangents))
-    (assert (and (= (aref radius-reports 0) parabola:curvature-not-held) (= (aref tangent-reports 0) parabola:tangent-not-held))))
+    (assert (and (= (aref radius-reports 0) parabola:curvature-not-held) (= (aref tangent-reports 0) parabola:tangent-given))))
   (format t "CONIC-PARABOLA-KNOWN-PASS~%"))
+
+(defun parabola-small-tests (record)
+  "Where a number is too small to be a normal one. An axis a few of the smallest numbers long has a length that is no
+double, and a unit vector must not be made by dividing by its rounding; a point that near the focus, the same; a
+parameter that small must not be halved before it is divided. Every number written is still held to its bound."
+  (let ((u least-positive-double-float) (before (parabola-record-given record)))
+    (flet ((d (&rest multiples) (apply #'doubles (mapcar (lambda (m) (* m u)) multiples))))
+      (dolist (axis '((1 1) (3 7) (300 401) (-5 2) (0 1)))
+        (let ((conic (d (first axis) (second axis) 0 0)))
+          (residual-check "an axis of the smallest numbers" conic (d 3 2 -5 7 100 -3 300 401) record)
+          (residual-check "the same, and points of ordinary size" conic (doubles 1d0 2d0 -3d-300 1d-300) record)
+          (parabola-shape-check "an axis of the smallest numbers" conic (d 0 1 5 -70) (doubles 1d0 1d0 -1d0 1d0) record)))
+      ;; Points a few of the smallest numbers from the focus of an ordinary parabola.
+      (residual-check "points beside the focus" (doubles 3d0 4d0 1d0 2d0)
+                      (doubles (+ 3d0 (* 4 double-float-epsilon)) 4d0 3d0 (- 4d0 (* 8 double-float-epsilon))) record)
+      (residual-check "points the smallest numbers from a focus at the origin" (doubles 0d0 0d0 1d0 2d0) (d 300 401 3 7 -1 1) record)
+      ;; Parameters too small to be normal, on parabolas of ordinary size and of 10^-300 and 10^-150.
+      (parabola-shape-check "parameters of the smallest numbers" (doubles 3d0 4d0 1d0 2d0) (d 1 3 -5 14289) (doubles 1d0 1d0 -1d0 1d0)
+                            record)
+      (parabola-shape-check "a small parabola and smaller parameters" (doubles 3d-300 4d-300 1d-300 2d-300)
+                            (doubles 1d-300 -3d-300 5d-324 1.5d-323 -7.06d-320) (doubles 1d0 1d0 -1d0 1d0 1d0) record)
+      (parabola-shape-check "an axis of 10^-150 and parameters of the smallest numbers" (doubles 1d-150 0d0 0d0 2d-150)
+                            (doubles -7.06d-320 5d-324 1d-310) (doubles 1d0 -1d0 1d0) record))
+    (assert (> (parabola-record-given record) (+ before 60)) () "Too few answers among the smallest numbers.")))
 
 (defun parabola-family (record)
   (let ((parabolas 0))
@@ -355,6 +383,7 @@ by 2^-40 each way, and the quantity moves by its derivative times that, to the s
 (defun run-conic-parabola-tests ()
   (let ((record (make-parabola-record)) (moved (parabola-formula-tests)))
     (parabola-known-tests record)
+    (parabola-small-tests record)
     (parabola-refusal-tests)
     (let ((parabolas (parabola-family record)))
       (assert (and (plusp (parabola-record-given record)) (plusp (parabola-record-at-focus record))

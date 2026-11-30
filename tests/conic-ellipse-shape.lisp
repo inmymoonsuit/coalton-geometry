@@ -116,7 +116,7 @@ at that step is below a part in 10^9."
     (assert (= 0 code) () "tangent! was refused with ~D." code)
     (values out reports)))
 
-(defun shape-check (label conic angles senses record)
+(defun shape-check (label conic angles senses record &key promised)
   "Both calls at each angle, each number given held to its exact value within the bound the contract gives for it."
   (let ((tiny (expt 2 -1060)) (numbers (shape-numbers conic)))
     (multiple-value-bind (radii radius-reports) (curvature-run conic angles)
@@ -138,6 +138,12 @@ at that step is below a part in 10^9."
               (t
                (assert (= (aref radius-reports i) ellipse:curvature-not-held))
                (incf (shape-record-not-held record))
+               ;; Inside the sizes promised a radius is refused only where one of its six numbers is beyond the format.
+               (when promised
+                 (assert (or (some (lambda (interval) (>= (iv-most interval) (expt 2 1023))) exact-radii)
+                             (< (cdr (first exact-radii)) (expt 2 -1073)))
+                         () "~A, angle ~D: a radius inside the sizes promised was not given, and every number of it can be held."
+                         label i))
                (assert (every #'sb-ext:float-nan-p (subseq radii (* 6 i) (* 6 (1+ i)))) ()
                        "~A, angle ~D: no radius, and a number was written." label i)))
             (cond
@@ -156,6 +162,10 @@ at that step is below a part in 10^9."
               (t
                (assert (= (aref tangent-reports i) ellipse:tangent-not-held))
                (incf (shape-record-not-held record))
+               (when promised
+                 (assert (some (lambda (rate) (>= (iv-most rate) (expt 2 1022))) exact-rates)
+                         () "~A, angle ~D: a tangent inside the sizes promised was not given, and every rate of it can be held."
+                         label i))
                (assert (every #'sb-ext:float-nan-p (subseq tangents (* 12 i) (* 12 (1+ i)))) ()
                        "~A, angle ~D: no tangent, and a number was written." label i)))))
         (values radii tangents radius-reports tangent-reports)))))
@@ -204,12 +214,32 @@ at that step is below a part in 10^9."
       (shape-check "a radius too small" (doubles 0d0 0d0 1d200 1d-100 1d0 0d0) (doubles 0d0) (doubles 1d0) record)
     (declare (ignore radii tangents tangent-reports))
     (assert (= (aref radius-reports 0) ellipse:curvature-not-held)))
-  ;; A pair too long for its length to be held.
+  ;; A pair too long for its length to be one number: the radius of curvature, which is that many times as large,
+  ;; is not held, and the tangent, which needs only the pair's direction, is given.
   (multiple-value-bind (radii tangents radius-reports tangent-reports)
       (shape-check "a pair too long" (doubles 0d0 0d0 5d0 2d0 1.5d308 1.5d308) (doubles 0.3d0) (doubles 1d0) record)
     (declare (ignore radii tangents))
-    (assert (and (= (aref radius-reports 0) ellipse:curvature-not-held) (= (aref tangent-reports 0) ellipse:tangent-not-held))))
+    (assert (and (= (aref radius-reports 0) ellipse:curvature-not-held) (= (aref tangent-reports 0) ellipse:tangent-given))))
   (format t "CONIC-ELLIPSE-SHAPE-KNOWN-PASS~%"))
+
+(defun shape-small-tests (record)
+  "Angles whose sine is too small to be squared, or to be multiplied by anything small, with radii and pairs at the
+ends of the sizes promised; and a pair of the smallest numbers there are. Inside the sizes promised an angle is
+refused only where a number of its answer is beyond the format, and every number written is held to its bound."
+  (let ((u least-positive-double-float) (top (expt 2d0 250)) (bottom (expt 2d0 -250)))
+    (let ((angles (doubles u (* 3 u) 1d-300 -1d-300 1d-200 -1d-160 1d-9 0.3d0 (- (/ pi 2) 1d-12)))
+          (senses (doubles 1d0 -1d0 1d0 1d0 -1d0 1d0 1d0 -1d0 1d0)))
+      (dolist (conic (list (doubles 0d0 0d0 5d0 2d0 0.8d0 0.6d0) (doubles 0d0 0d0 2d0 5d0 0.8d0 0.6d0)
+                           (doubles 0d0 0d0 top bottom (expt 2d0 240) 0d0) (doubles 0d0 0d0 bottom top 0d0 (expt 2d0 -240))
+                           (doubles 0d0 0d0 top (* 0.75d0 top) 0.6d0 0.8d0) (doubles 0d0 0d0 bottom (* 0.75d0 bottom) top 0d0)
+                           (doubles 0d0 0d0 top (* top (- 1d0 double-float-epsilon)) bottom bottom)
+                           (doubles 0d0 0d0 1d0 (expt 2d0 -500) 3d0 -4d0) (doubles 0d0 0d0 (expt 2d0 -500) 1d0 3d0 -4d0)))
+        (shape-check "the ends of the sizes promised, at angles of every size" conic angles senses record :promised t)))
+    ;; A pair of the smallest numbers is beyond the sizes promised; what is written of it is still right.
+    (shape-check "a pair of the smallest numbers" (doubles 0d0 0d0 5d0 2d0 (* 3 u) (* -7 u)) (doubles 0.3d0 2d0 u)
+                 (doubles 1d0 -1d0 1d0) record)
+    (shape-check "radii of the smallest numbers" (doubles 0d0 0d0 (* 3 u) (* 7 u) 0.8d0 0.6d0) (doubles 0.3d0 2d0 0d0)
+                 (doubles 1d0 -1d0 1d0) record)))
 
 (defun shape-family (record)
   (let ((ellipses 0)
@@ -305,6 +335,7 @@ at that step is below a part in 10^9."
   (iv-sqrt-tests)
   (let ((record (make-shape-record)) (moved (shape-formula-tests)))
     (shape-known-tests record)
+    (shape-small-tests record)
     (shape-refusal-tests)
     (let ((ellipses (shape-family record)))
       (assert (and (plusp (shape-record-given record)) (plusp (shape-record-not-held record))) ()

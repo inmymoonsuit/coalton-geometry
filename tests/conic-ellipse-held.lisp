@@ -97,7 +97,28 @@ them or none."
 
 ;;; ---- Answers known in advance ----------------------------------------------------------------
 
+(defun held-cusp-tests (record)
+  "At the cusp of the evolute as a double, (21/5, 0) on radii 5 and 2, the equation is exactly zero at the angle 0 and
+its slope there is below zero by the rounding of 21/5: the least foot is at 0 and is the only one near. The slope
+falls away as the square of the angle, so a slope shown at one angle is not the slope a little further on. A foot
+written must have 0 inside its enclosure; where no slope can be shown over an enclosure, none is written. The same
+with the point a little inside the cusp, where the feet are within 10^-6 of 0."
+  (let ((flat (doubles 0d0 0d0 5d0 2d0 1d0 0d0)) (feet 0) (others 0))
+    (dolist (case (list (list 4.2d0 0d0) (list (- 4.2d0 1d-12) 1d-6)))
+      (destructuring-bind (x reach) case
+        (dolist (from '(0.05d0 2.0944d0 0.4383d0 -2.0944d0 1d-3 -1d-3 1d-5 1d-7 0d0))
+          (multiple-value-bind (out reports) (held-check "beside the cusp" flat (doubles x 0d0) (doubles from) (indices 1) record)
+            (cond ((= (aref reports 0) ellipse:held-foot)
+                   (incf feet)
+                   (assert (<= (abs (aref out 0)) (+ (aref out 1) reach)) ()
+                           "From ~S toward the cusp's foot at 0: a foot at ~S with bound ~S, which does not hold it."
+                           from (aref out 0) (aref out 1)))
+                  (t (incf others)))))))
+    (assert (plusp others) () "Beside the cusp every answer was a foot: ~D." feet)
+    (list feet others)))
+
 (defun held-known-tests (record)
+  (held-cusp-tests record)
   (let ((flat (doubles 0d0 0d0 5d0 2d0 1d0 0d0)) (point (doubles 6d0 3d0)))
     ;; From (6, 3) the ellipse has a least foot near 0.484 and a greatest near -3.024. From an angle on the least
     ;; foot's stretch the least foot is found, from either side; and from a whole number of turns on, that many on.
@@ -211,6 +232,14 @@ them or none."
           (refused 3 "a point that is not finite" :points (doubles 6d0 3d0 bad 1d0))
           (refused 3 "an angle that is not finite" :froms (doubles 0.5d0 bad))
           (refused 3 "a number of the ellipse that is not finite" :conic (doubles 0d0 bad 5d0 2d0 1d0 0d0))))
+      ;; A number of the ellipse that is not finite, a radius of zero and a rotation of no direction are each said
+      ;; before a kind that is none.
+      (refused 3 "a number of the ellipse that is not finite, and a kind that is none"
+               :conic (doubles 0d0 (- sb-ext:double-float-positive-infinity sb-ext:double-float-positive-infinity) 5d0 2d0 1d0 0d0)
+               :kinds (indices 1 0))
+      (refused 4 "a radius of zero, and a kind that is none" :conic (doubles 0d0 0d0 0d0 2d0 1d0 0d0) :kinds (indices 1 0))
+      (refused 5 "a rotation of no direction, and a kind that is none" :conic (doubles 0d0 0d0 5d0 2d0 0d0 0d0)
+               :kinds (indices 1 0))
       (refused 6 "a kind that is none" :kinds (indices 1 0))
       (refused 6 "a kind that is no kind" :kinds (indices 3 2))
       (refused 4 "a radius of zero" :conic (doubles 0d0 0d0 0d0 2d0 1d0 0d0))

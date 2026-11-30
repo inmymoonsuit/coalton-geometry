@@ -190,6 +190,24 @@ way and its curvature has the other sign. Those derivatives are sums over the co
                  (doubles 0d0 0d0 1d-200 0d0 0d0 1d0) record)
     (declare (ignore out))
     (assert (= (aref reports 0) curve:end-not-held)))
+  ;; Where a number on the way is too small to be a normal one and the answer is not. A second leg 2^-1050 of the
+  ;; first: the turn over the first leg's length is too small, and the curvature, that times the weight over the
+  ;; length, is an ordinary number. Legs of the smallest numbers there are, whose length is no double.
+  (let ((u least-positive-double-float))
+    (multiple-value-bind (out reports)
+        (end-check "a second leg far shorter than the first" 2 (doubles 0d0 0d0 0d0 1d0 2d0 2d0 2d0)
+                   (doubles 0d0 0d0 (* 3 (expt 2d0 -32)) 0d0 (* 3 (expt 2d0 -32)) (* 12346 u) 1d0 1d0) record)
+      (declare (ignore out))
+      (assert (= (aref reports 0) curve:end-given)))
+    (end-check "a steep weight and a short second leg" 3 (doubles 0d0 0d0 0d0 0d0 (expt 2d0 -30) 1d0 1d0 1d0 1d0)
+               (doubles 0d0 0d0 (expt 2d0 -20) 0d0 (expt 2d0 -20) (* 977 u) 1d0 1d0 2d0 3d0) record)
+    (end-check "legs of the smallest numbers" 2 (doubles 0d0 0d0 0d0 1d0 1d0 1d0) (doubles 0d0 0d0 u u (* 5 u) (* -3 u)) record)
+    (end-check "a first leg of the smallest numbers" 2 (doubles 0d0 0d0 0d0 1d0 1d0 1d0)
+               (doubles 0d0 0d0 (* 3 u) (* 7 u) 1d-300 2d-300) record)
+    (end-check "legs of 10^-300" 3 (doubles 0d0 0d0 0d0 0d0 1d0 1d0 1d0 1d0)
+               (doubles 0d0 0d0 1d-300 2d-300 5d-300 -1d-300 1d-300 1d-300) record)
+    (end-check "controls at 2^521" 2 (doubles 0d0 0d0 0d0 1d0 1d0 1d0)
+               (doubles 0d0 0d0 (expt 2d0 521) (expt 2d0 520) (expt 2d0 519) (- (expt 2d0 521))) record))
   (format t "SPLINE-END-KNOWN-PASS~%"))
 
 (defun end-family (record)

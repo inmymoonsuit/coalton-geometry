@@ -54,7 +54,7 @@ is one number a point:
 | --- | --- | --- |
 | 0 | `residual-given` | The seven numbers are written |
 | 1 | `residual-at-focus` | The point is the focus, bit for bit, where the distance to it has no derivative. The residual is written, `-2f`; the six derivatives are not numbers |
-| 2 | `residual-not-held` | A difference of coordinates, the residual or a derivative is too large to hold. Nothing but the report is written |
+| 2 | `residual-not-held` | A difference of coordinates, the residual or a derivative is too large to hold. The seven places are written as not numbers |
 
 ## The shape at a parameter
 
@@ -75,8 +75,8 @@ derivatives in `F`'s two coordinates, in `V`'s two and in `U`.
 The radius depends on the focus and the vertex only through `f`, so its derivative in each
 is along the axis. It is a radius, above zero: the parabola curves toward its focus, the
 right of [its tangent](#the-unit-tangent) in the sense `U` grows. `reports`: 0,
-`curvature-given`; 1, `curvature-not-held`, a number too large to hold, and nothing but
-the report written.
+`curvature-given`; 1, `curvature-not-held`, a number too large to hold, and the six places
+written as not numbers.
 
 ### The unit tangent
 
@@ -96,7 +96,11 @@ which `ŵ` turns with that number:
     with U:  -1 / (2 f h²)
 
 The first is the axis turning as the focus moves across it, `n / f`, and `τ` falling as
-the focus moves away along it. `reports`: 0, `tangent-given`; 1, `tangent-not-held`.
+the focus moves away along it. `reports`: 0, `tangent-given`; 1, `tangent-not-held`, a
+rate too large to hold, and the twelve places written as not numbers. A tangent needs
+only the axis's direction and how large `1 / f` is, so it is given for a focus and a
+vertex too far apart for `f` itself to be one number, and for a parameter too far out for
+the radius of curvature to be.
 
 ## What is promised
 
@@ -117,10 +121,16 @@ difference of two coordinates on the way to it, cannot be held:
 and `2^-1060` besides, for a number that small. There is no limit on the sizes of the
 numbers but the format's own.
 
-**Why.** No number is squared before it is scaled: each length is its larger number times
-the root of one plus a square at most one, so neither `f` nor `|X - F|` nor `h` overflows
-or underflows where it can be held at all. A difference of two doubles is within `2^-53`
-of exact relatively. The residual is a difference of two distances that are equal on the
+**Why.** No number is squared before it is scaled, and **no length is rounded before
+something is divided by it**. A unit vector is made from its vector's two numbers brought
+to a size near one, which is exact, and never by dividing by the vector's length; and the
+length is kept as a fraction and a power of two, so `f`, `|X - F|` and `h` are never one
+number on the way to another. That matters where one of them is too small to be a normal
+number: such a length has only a few places, and *as built first* the unit vector along
+an axis of `(3, 7)` of the smallest numbers there are was wrong by fifteen parts in a
+hundred, which the first consumer's review found. The parameter is taken apart before it
+is halved, for the same reason. A difference of two doubles is within `2^-53` of exact
+relatively. The residual is a difference of two distances that are equal on the
 parabola: its error is of the size of the distances, not of the residual, which is what the
 first bound says. The derivatives are sums of unit vectors and of `e`, each term of fewer
 than sixteen roundings; `1 - 2 τ²` is a difference of terms no larger than `2 h²`, which

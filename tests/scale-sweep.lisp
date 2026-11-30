@@ -31,6 +31,12 @@
   '(-1020 -1000 -800 -600 -520 -512 -510 -400 -300 -200 -100 -50 0 50 100 200 300 400 510 512 520 600 800 1000 1020)
   "The powers of two a problem is multiplied by. All even, so that a square root of the factor is a power of two.")
 
+(defparameter *sweep-small-exponents* '(-1074 -1070 -1060 -1050 -1040 -1030)
+  "Powers of two at which a problem of ordinary numbers is one of numbers too small to be normal. Such a number is
+still an exact one where its last places are not lost, and only then is it an input.")
+
+(defvar *sweep-small* nil "True while the sweep runs at scales where an input may be too small to be normal.")
+
 (define-condition sweep-premise (error)
   ((text :initarg :text :reader sweep-premise-text))
   (:report (lambda (condition stream) (write-string (sweep-premise-text condition) stream))))
@@ -42,7 +48,9 @@
   "VALUE times 2^K. An input the format cannot hold as a normal number is no input: SWEEP-PREMISE is signalled."
   (let ((scaled (scale-float (coerce value 'double-float) k)))
     (unless (and (sweep-finite-p scaled)
-                 (or (zerop value) (>= (abs scaled) least-positive-normalized-double-float)))
+                 (or (zerop value) (>= (abs scaled) least-positive-normalized-double-float)
+                     ;; Among the smallest numbers an input is one that the scaling has not rounded.
+                     (and *sweep-small* (= (rational scaled) (* (rational value) (expt 2 k))))))
       (error 'sweep-premise :text (format nil "~S times 2^~D is not a normal number." value k)))
     scaled))
 
@@ -260,7 +268,7 @@ scale to POWER, and those at OTHER-PLACES."
        (rotation:exp!) 1d-13 '((-1020 1020 :exact))
      (lambda (k)
        (let ((out (make-array 8 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9)))
-         (sweep-need (rotation:exp! (sweep-array (doubles 0.3d0 -0.4d0 0.5d0 0d0 0d0 0.7d0) k) out reports) rotation:RotationSuccess)
+         (sweep-need (rotation:exp! (sweep-array (doubles 0.25d0 -0.5d0 0.75d0 0d0 0d0 0.625d0) k) out reports) rotation:RotationSuccess)
          (unless (every #'zerop reports)
            (error "exp! gave none: reports ~S" reports))
          (flet ((off (from) (abs (- 1d0 (loop :for j :from from :below (+ from 4) :sum (expt (aref out j) 2))))))
@@ -360,7 +368,7 @@ scale to POWER, and those at OTHER-PLACES."
                                      '(0 3 4 5) 1 '(1 2) 0)))
    (sweep-entry "the radius of curvature, the pair scaled"
        (ellipse:curvature-radius!) 1d-13 '((-1020 -1020 :lost) (-1000 1020 :exact))
-     (lambda (k) (sweep-shape-radius #'ellipse:curvature-radius! 5d0 2d0 (sweep-number 1.2d0 k) (sweep-number 0.5d0 k) '(0 1 2 3) 1 '(4 5) 0)))
+     (lambda (k) (sweep-shape-radius #'ellipse:curvature-radius! 5d0 2d0 (sweep-number 1.25d0 k) (sweep-number 0.5d0 k) '(0 1 2 3) 1 '(4 5) 0)))
    ;; A unit tangent has no dimension: it turns with a radius by the scale to the power -1, and with the angle and
    ;; the pair not at all. With the pair scaled, it turns with the pair by the scale to the power -1.
    (sweep-entry "the unit tangent, the radii scaled"
@@ -369,7 +377,7 @@ scale to POWER, and those at OTHER-PLACES."
                                       '(0 1 6 7 8 9 10 11) 0 '(2 3 4 5) -1)))
    (sweep-entry "the unit tangent, the pair scaled"
        (ellipse:tangent!) 1d-13 '((-1020 1000 :exact) (1020 1020 :lost))
-     (lambda (k) (sweep-shape-tangent #'ellipse:tangent! 5d0 2d0 (sweep-number 1.2d0 k) (sweep-number 0.5d0 k) '(0 1 2 3 4 5 6 7) 0
+     (lambda (k) (sweep-shape-tangent #'ellipse:tangent! 5d0 2d0 (sweep-number 1.25d0 k) (sweep-number 0.5d0 k) '(0 1 2 3 4 5 6 7) 0
                                       '(8 9 10 11) -1)))
    ;; The angle does not move with the scale: its derivatives in a length move by the scale to the
    ;; power -1, and those in the cosine and the sine do not move.
@@ -628,6 +636,21 @@ scale to POWER, and those at OTHER-PLACES."
                  "~A: across the sweep the runs are~%    ~S~%and the roster declares~%    ~S" name segments declared)))
       segments)))
 
+(defun sweep-check-small (entry)
+  "Run one entry at the scales where its inputs are too small to be normal numbers. Nothing is declared of these
+runs but what holds of every run: none may succeed with an output that is neither its scaled value nor one too
+small to be normal. Returns the classes, and prints a run that is merely close, which is a rounding on the way."
+  (destructuring-bind (name covers tolerance declared run source) entry
+    (declare (ignore covers declared source))
+    (let ((*sweep-small* t) (reference (funcall run 0)))
+      (loop :for k :in *sweep-small-exponents*
+            :collect (multiple-value-bind (class decided) (sweep-class run reference k tolerance)
+                       (assert (not (eq class :wrong)) ()
+                               "~A: at 2^~D, among the smallest numbers, a run succeeds with an output that is not its scaled value: ~S."
+                               name k decided)
+                       (when (eq class :close) (format t "SWEEP-SMALL-CLOSE ~S at 2^~D: ~S~%" name k decided))
+                       class)))))
+
 (defun run-scale-sweep-tests ()
   (let* ((roster (sweep-roster))
          (inventory (source-inventory #'sweep-member-p))
@@ -643,6 +666,15 @@ scale to POWER, and those at OTHER-PLACES."
       (when (eq (fourth entry) :measure) (incf measured))
       (sweep-check-entry entry)
       (incf runs (length *sweep-exponents*)))
+    ;; Every entry again where its inputs are too small to be normal numbers.
+    (let ((tally (make-hash-table)) (reached 0))
+      (dolist (entry roster)
+        (let ((classes (sweep-check-small entry)))
+          (unless (every (lambda (class) (eq class :no-input)) classes) (incf reached))
+          (dolist (class classes) (incf (gethash class tally 0)))))
+      (format t "SCALE-SWEEP-SMALL entries=~D reached=~D~{ ~(~A~)=~D~}~%" (length roster) reached
+              (loop :for class :in '(:exact :close :looser :lost :refused :limit :no-input)
+                    :when (gethash class tally) :append (list class (gethash class tally)))))
     ;; Control: an entry that answers for a call its run does not make is refused.
     (assert (handler-case
                 (progn (sweep-check-entry

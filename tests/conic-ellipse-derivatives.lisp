@@ -156,6 +156,9 @@ and the angle moves by the derivative times that, to the second order."
                                   (doubles (* (- 1d0 inside) 4.2d0 (expt (cos angle) 3))
                                            (* (- 1d0 inside) -10.5d0 (expt (sin angle) 3)))))))
       (assert (>= given 30) () "Just inside the evolute ~D feet were differentiated." given)))
+  ;; Angles whose sine is too small to be a normal number.
+  (angle-check "a foot's angle of 10^-300 and of the smallest number" (doubles 0d0 0d0 5d0 2d0 1d0 0d0)
+               (doubles 9d0 1d-300 9d0 0d0) (doubles 1d-300 least-positive-double-float) record)
   (format t "CONIC-ELLIPSE-DERIVATIVES-KNOWN-PASS~%"))
 
 (defun angle-family (record)

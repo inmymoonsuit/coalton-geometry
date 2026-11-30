@@ -2,6 +2,26 @@
 
 Changes a caller can meet.
 
+## 0.11.1 — 2026-11-30
+
+Fixes, after the first consumer's reviews of 0.6.0 to 0.10.0. [The record](docs/fixes1.md)
+has each.
+
+- `held-foot!` no longer writes an enclosure that can miss its foot beside a cusp of the
+  evolute: where the equation is within its error of zero, a foot is written only where the
+  slope is shown over the whole enclosure, and its bound is twice what it was. More points
+  there are now unresolved.
+- `held-foot!` and `follow-foot!` ask the kinds after the ellipse's own numbers.
+- `curvature-radius!` and `tangent!` of the ellipse, the three calls of the parabola, and
+  `end-shape!` are right where a number on the way is too small to be normal: an angle whose
+  sine is, an axis or a step from the focus that short, a parameter that small, a second
+  leg far shorter than the first.
+- The tangent of an ellipse is given for a pair too long for its length to be one number,
+  and the tangent of a parabola for a focus that far from the vertex or a parameter that far
+  out. Each was reported not held, and is a number the format holds.
+- Every contract now says what the code did: an answer that gives no numbers has its places
+  written as not-a-number.
+
 ## 0.11.0 — 2026-11-30
 
 New package `coalton-geometry/rotation`, rotations of space as unit quaternions with the

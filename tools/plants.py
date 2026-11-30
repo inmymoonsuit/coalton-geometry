@@ -27,7 +27,11 @@ A roster with TESTS runs only those tests of the suite for each plant, which is 
 plant. Its pass marks are then the ones of PASS_MARKS that the unplanted source prints with those
 tests alone, found by a run before the first plant, and the line the check prints for a chosen
 run. The complete check, at both safety policies, is still owed once on the final tree: a chosen
-run never prints CHECK-PASS.
+run never prints CHECK-PASS. The marks of PASS_MARKS that the chosen tests do not print are printed
+too, so that a roster whose TESTS no longer reach a mark it means to watch is seen.
+
+TESTS must name the tests of every call that runs a planted line. A plant in a routine that several
+calls share is watched only by the tests of all of them.
 
 One process at a time. Sources are restored whatever happens. Logs go under build/plants/.
 
@@ -110,8 +114,12 @@ def main() -> int:
         if not_compiled or CHOSEN_MARK not in seen or len(seen) < 2:
             print(f"The unplanted source does not pass the chosen tests; marks seen: {seen}")
             return 1
+        dropped = [mark for mark in pass_marks if mark not in seen]
         pass_marks = tuple(seen)
         print(f"chosen tests: {', '.join(tests)}; their pass marks: {', '.join(pass_marks)}", flush=True)
+        if dropped:
+            print(f"pass marks of the roster that the chosen tests do not print, and so do not watch: {', '.join(dropped)}",
+                  flush=True)
     try:
         for index, (name, label, old, new, expected) in enumerate(plants):
             if selected and str(index) not in selected:

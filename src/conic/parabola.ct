@@ -1,6 +1,7 @@
 (cl:defpackage #:coalton-geometry/conic/parabola
   (:use #:coalton #:coalton-prelude)
-  (:import-from #:coalton-geometry/internal/scaled #:finite? #:length-of)
+  (:import-from #:coalton-geometry/internal/scaled #:finite? #:split-binary #:scale-binary #:times #:over #:times-split
+                #:over-split #:direction-split #:direction)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:math #:coalton/math))
   (:export #:ParabolaStatus #:ParabolaSuccess #:ParabolaBadSize #:ParabolaNonFinite #:ParabolaNoAxis #:ParabolaBadSense
            #:residual-given #:residual-at-focus #:residual-not-held
@@ -81,18 +82,19 @@
 
   (declare one-residual! (arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
   (define (one-residual! parabola points i out reports)
-    "The distance of the point numbered i from the focus less its distance from the directrix, and the derivatives of that in the point, the focus and the vertex. With u the unit vector from the vertex to the focus, f the distance between them and n the vector a quarter turn on from u, the distance from the directrix is (X - V) . u + f."
+    "The distance of the point numbered i from the focus less its distance from the directrix, and the derivatives of that in the point, the focus and the vertex. With u the unit vector from the vertex to the focus, f the distance between them and n the vector a quarter turn on from u, the distance from the directrix is (X - V) . u + f. Each unit vector is formed from its vector brought to a size near one, and f is kept as a fraction and an exponent wherever something is divided by it."
     (let fx = (arr:aref parabola 0))
     (let fy = (arr:aref parabola 1))
     (let wx = (- fx (arr:aref parabola 2)))
     (let wy = (- fy (arr:aref parabola 3)))
-    (let f = (length-of wx wy))
-    (let ux = (/ wx f))
-    (let uy = (/ wy f))
     (let dx = (- (arr:aref points (* 2 i)) fx))
     (let dy = (- (arr:aref points (+ (* 2 i) 1)) fy))
     (let ex = (- (arr:aref points (* 2 i)) (arr:aref parabola 2)))
     (let ey = (- (arr:aref points (+ (* 2 i) 1)) (arr:aref parabola 3)))
+    (unless (and (and (finite? wx) (finite? wy)) (and (and (finite? dx) (finite? dy)) (and (finite? ex) (finite? ey))))
+      (return (blank! i 7 0 residual-not-held out reports)))
+    (let (values ux uy f-part f-exponent) = (direction wx wy))
+    (let f = (scale-binary f-part f-exponent))
     (let base = (* 7 i))
     ;; The distance from the directrix.
     (let far = (+ (+ (* ex ux) (* ey uy)) f))
@@ -102,19 +104,27 @@
         (return (blank! i 7 0 residual-not-held out reports)))
       (arr:set! out base value)
       (return (blank! i 7 1 residual-at-focus out reports)))
-    (let distance = (length-of dx dy))
+    (let (values rx ry d-part d-exponent) = (direction dx dy))
     ;; The point's place across the axis, over the distance from the vertex to the focus: the axis turns by this
-    ;; much for each unit the focus moves across it.
-    (let across = (/ (- (* ey ux) (* ex uy)) f))
-    (let rx = (/ dx distance))
-    (let ry = (/ dy distance))
-    (arr:set! out base (- distance far))
+    ;; much for each unit the focus moves across it. X - V is brought to a size near one first, so that the
+    ;; difference of products is taken among numbers of one size and divided by f's fraction.
+    ;; It is kept in the last of the point's seven places until the numbers made from it are written: a number put
+    ;; together from a fraction and an exponent, held in a name and used more than once, was measured to be
+    ;; allocated on the pinned compiler.
+    (if (and (zero? ex) (zero? ey))
+        (arr:set! out (+ base 6) 0.0d0)
+        (progn
+          (let (values px py e-part e-exponent) = (direction ex ey))
+          (let (values c1 c2) = (over-split e-part e-exponent f-part f-exponent))
+          (let (values c3 c4) = (times c1 c2 (- (* py ux) (* px uy))))
+          (arr:set! out (+ base 6) (scale-binary c3 c4))))
+    (arr:set! out base (- (scale-binary d-part d-exponent) far))
     (arr:set! out (+ base 1) (- rx ux))
     (arr:set! out (+ base 2) (- ry uy))
-    (arr:set! out (+ base 3) (+ (- (negate rx) ux) (* across uy)))
-    (arr:set! out (+ base 4) (- (- (negate ry) uy) (* across ux)))
-    (arr:set! out (+ base 5) (- (* 2.0d0 ux) (* across uy)))
-    (arr:set! out (+ base 6) (+ (* 2.0d0 uy) (* across ux)))
+    (arr:set! out (+ base 3) (+ (- (negate rx) ux) (* (arr:aref out (+ base 6)) uy)))
+    (arr:set! out (+ base 4) (- (- (negate ry) uy) (* (arr:aref out (+ base 6)) ux)))
+    (arr:set! out (+ base 5) (- (* 2.0d0 ux) (* (arr:aref out (+ base 6)) uy)))
+    (arr:set! out (+ base 6) (+ (* 2.0d0 uy) (* (arr:aref out (+ base 6)) ux)))
     (when (any-not-finite? out base 7)
       (return (blank! i 7 0 residual-not-held out reports)))
     (arr:set! reports i residual-given))
@@ -141,23 +151,36 @@
 
   (declare one-curvature! (arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
   (define (one-curvature! parabola parameters i out reports)
-    "The radius of curvature at the point whose place across the axis is the parameter numbered i, and its derivatives. With t the parameter over twice f, and h the root of 1 + t^2, the radius is 2 f h^3."
+    "The radius of curvature at the point whose place across the axis is the parameter numbered i, and its derivatives. With t the parameter over twice f, and h the root of 1 + t^2, the radius is 2 f h^3. f, t and h are each a fraction and an exponent until a number is written."
     (let wx = (- (arr:aref parabola 0) (arr:aref parabola 2)))
     (let wy = (- (arr:aref parabola 1) (arr:aref parabola 3)))
-    (let f = (length-of wx wy))
-    (let ux = (/ wx f))
-    (let uy = (/ wy f))
-    (let ratio = (/ (* 0.5d0 (arr:aref parameters i)) f))
-    (let h = (length-of 1.0d0 ratio))
-    ;; The derivative in f: 2 h (1 - 2 t^2). It reaches the focus and the vertex through u.
-    (let in-f = (* (* 2.0d0 h) (- 1.0d0 (* 2.0d0 (* ratio ratio)))))
+    (unless (and (finite? wx) (finite? wy))
+      (return (blank! i 6 0 curvature-not-held out reports)))
+    (let (values ux uy f-part f-exponent) = (direction wx wy))
+    ;; t = U / 2f, the parameter taken apart before it is divided: halving one too small to be normal would round it.
+    (let (values u-part u-exponent) = (split-binary (arr:aref parameters i)))
+    (let (values t-part t-exponent) = (over-split u-part (- u-exponent 1) f-part f-exponent))
+    ;; h = root(1 + t^2), from (t, 1) brought to the larger's size. Its direction is the tangent's, which this call
+    ;; does not write.
+    (let (values _along _beside h-part h-exponent) = (direction-split t-part t-exponent 0.5d0 1))
     (let base = (* 6 i))
-    (arr:set! out base (* (* 2.0d0 (* (* h f) h)) h))
-    (arr:set! out (+ base 1) (* in-f ux))
-    (arr:set! out (+ base 2) (* in-f uy))
-    (arr:set! out (+ base 3) (negate (* in-f ux)))
-    (arr:set! out (+ base 4) (negate (* in-f uy)))
-    (arr:set! out (+ base 5) (* (* 3.0d0 ratio) h))
+    ;; The derivative in f: 2 h (1 - 2 t^2). It reaches the focus and the vertex through u. It waits in the sixth of
+    ;; the parameter's places until the four numbers made from it are written. A t too large to hold makes it no
+    ;; number, and the call's answer not held.
+    (arr:set! out (+ base 5)
+              (* (* 2.0d0 (scale-binary h-part h-exponent))
+                 (- 1.0d0 (* 2.0d0 (* (scale-binary t-part t-exponent) (scale-binary t-part t-exponent))))))
+    ;; 2 f h^3, and 3 t h.
+    (let (values r1 e1) = (times-split f-part (+ f-exponent 1) h-part h-exponent))
+    (let (values r2 e2) = (times-split r1 e1 h-part h-exponent))
+    (let (values r3 e3) = (times-split r2 e2 h-part h-exponent))
+    (let (values s1 k1) = (times-split t-part t-exponent h-part h-exponent))
+    (arr:set! out base (scale-binary r3 e3))
+    (arr:set! out (+ base 1) (* (arr:aref out (+ base 5)) ux))
+    (arr:set! out (+ base 2) (* (arr:aref out (+ base 5)) uy))
+    (arr:set! out (+ base 3) (negate (* (arr:aref out (+ base 5)) ux)))
+    (arr:set! out (+ base 4) (negate (* (arr:aref out (+ base 5)) uy)))
+    (arr:set! out (+ base 5) (* 3.0d0 (scale-binary s1 k1)))
     (when (any-not-finite? out base 6)
       (return (blank! i 6 0 curvature-not-held out reports)))
     (arr:set! reports i curvature-given))
@@ -192,31 +215,33 @@
     "The unit tangent at the parameter numbered i in the sense given, and its derivatives. The tangent in the sense the parameter grows is t u + n over h; it turns with the parameter at -1 / (2 f h^2), and with the focus as the axis turns, n / f, and as t changes with f, t u / (f h^2)."
     (let wx = (- (arr:aref parabola 0) (arr:aref parabola 2)))
     (let wy = (- (arr:aref parabola 1) (arr:aref parabola 3)))
-    (let f = (length-of wx wy))
-    (let ux = (/ wx f))
-    (let uy = (/ wy f))
-    (let ratio = (/ (* 0.5d0 (arr:aref parameters i)) f))
-    (let h = (length-of 1.0d0 ratio))
-    (let along = (/ ratio h))
-    (let beside = (/ 1.0d0 h))
+    (unless (and (finite? wx) (finite? wy))
+      (return (blank! i 12 0 tangent-not-held out reports)))
+    (let (values ux uy f-part f-exponent) = (direction wx wy))
+    (let (values u-part u-exponent) = (split-binary (arr:aref parameters i)))
+    (let (values t-part t-exponent) = (over-split u-part (- u-exponent 1) f-part f-exponent))
+    ;; (t, 1) over h: the parts of the tangent along the axis and across it.
+    (let (values along beside h-part h-exponent) = (direction-split t-part t-exponent 0.5d0 1))
     (let sense = (arr:aref senses i))
     (let tx = (* sense (- (* along ux) (* beside uy))))
     (let ty = (* sense (+ (* along uy) (* beside ux))))
     (let pull = (* along beside))
-    (let rate-x = (/ (- (* pull ux) uy) f))
-    (let rate-y = (/ (+ (* pull uy) ux) f))
+    ;; Each rate is a number of size at most two over f, and one over twice f h^2: divided by f's fraction, and
+    ;; brought to its size once.
+    (let rate-x = (/ (- (* pull ux) uy) f-part))
+    (let rate-y = (/ (+ (* pull uy) ux) f-part))
+    (let (values p1 q1) = (over-split 0.5d0 1 h-part h-exponent))
+    (let (values p2 q2) = (over-split p1 q1 h-part h-exponent))
+    (let (values p3 q3) = (over-split p2 q2 f-part (+ f-exponent 1)))
     (let base = (* 12 i))
     (arr:set! out base tx)
     (arr:set! out (+ base 1) ty)
-    (turned! out (+ base 2) tx ty rate-x)
-    (turned! out (+ base 4) tx ty rate-y)
-    (turned! out (+ base 6) tx ty (negate rate-x))
-    (turned! out (+ base 8) tx ty (negate rate-y))
-    (turned! out (+ base 10) tx ty (negate (/ (* 0.5d0 (* beside beside)) f)))
+    (turned! out (+ base 2) tx ty (scale-binary rate-x (negate f-exponent)))
+    (turned! out (+ base 4) tx ty (scale-binary rate-y (negate f-exponent)))
+    (turned! out (+ base 6) tx ty (scale-binary (negate rate-x) (negate f-exponent)))
+    (turned! out (+ base 8) tx ty (scale-binary (negate rate-y) (negate f-exponent)))
+    (turned! out (+ base 10) tx ty (negate (scale-binary p3 q3)))
     (when (any-not-finite? out base 12)
-      (return (blank! i 12 0 tangent-not-held out reports)))
-    ;; A focus too far from the vertex for the distance to be held would leave an axis of no length, every number finite.
-    (unless (finite? f)
       (return (blank! i 12 0 tangent-not-held out reports)))
     (arr:set! reports i tangent-given))
 
