@@ -116,6 +116,10 @@ segment of states with the coefficients held by a middle and a radius. The consu
 described the behaviour it needs in words; its own implementation was not read. All of it is derived in
 [the contract](conic-ellipse.md), as the spline search's was in its own.
 
+**Rotations.** The exponential and the logarithm of unit quaternions and the action of one on a vector are as
+Solà, Deray and Atchuthan give them in their appendix B, equations 132, 133 and 136 to 138, read as formulas. The
+library its authors publish beside the paper was not read, nor any other implementation.
+
 ## What was carried over
 
 The check runner, the dependency registration, the toolchain checker and the machinery of

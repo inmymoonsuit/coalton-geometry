@@ -176,6 +176,32 @@ expected of each pair that can be one array. An entry of (key :exempt reason) ha
          (let ((handle (basis:make-basis 1 (doubles 0d0 0d0 1d0 1d0) 1)))
            (lambda (a) (cc:batch-code handle (first a) 2 (second a) 1 (third a) (fourth a) (fifth a))))
          '(((0 1) :same) ((3 4) :refused)))
+   ;; A vector is three numbers and a quaternion four: neither the exponential nor the logarithm has two arrays of
+   ;; one length.
+   (list "coalton-geometry/rotation:exp!"
+         (lambda () (list (doubles 0.1d0 0.2d0 0.3d0) (make-array 4 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (rc:exp-code (first a) (second a) (third a)))
+         '())
+   (list "coalton-geometry/rotation:log!"
+         (lambda () (list (doubles 0.5d0 0.5d0 -0.5d0 0.5d0) (make-array 3 :element-type 'double-float :initial-element 0d0)
+                          (indices 9)))
+         (lambda (a) (rc:log-code (first a) (second a) (third a)))
+         '())
+   ;; A quaternion may be both factors of its own square; a product is not written over a factor.
+   (list "coalton-geometry/rotation:compose!"
+         (lambda () (list (doubles 0.5d0 0.5d0 -0.5d0 0.5d0) (doubles 0.5d0 0.5d0 -0.5d0 0.5d0)
+                          (make-array 4 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (rc:compose-code (first a) (second a) (third a) (fourth a)))
+         '(((0 1) :same) ((0 2) :refused) ((1 2) :refused)))
+   ;; A quaternion may be brought to length one where it stands.
+   (list "coalton-geometry/rotation:normalize!"
+         (lambda () (list (doubles 3d0 0d0 -4d0 0d0) (doubles 3d0 0d0 -4d0 0d0) (indices 9)))
+         (lambda (a) (rc:normalize-code (first a) (second a) (third a)))
+         '(((0 1) :same)))
+   (list "coalton-geometry/rotation:rotate!"
+         (lambda () (list (doubles 0.5d0 0.5d0 -0.5d0 0.5d0) (doubles 1d0 2d0 3d0) (doubles 1d0 2d0 3d0) (indices 9)))
+         (lambda (a) (rc:rotate-code (first a) (second a) (third a) (fourth a)))
+         '(((1 2) :refused)))
    ;; Both ends of a cubic of seventeen control points: thirty-four numbers of the ends, and thirty-four of the
    ;; control points; two ends asked for, and two reports.
    (list "coalton-geometry/spline/curve:end-shape!"

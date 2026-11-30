@@ -1,0 +1,275 @@
+(cl:defpackage #:coalton-geometry/rotation
+  (:use #:coalton #:coalton-prelude)
+  (:import-from #:coalton-geometry/internal/scaled #:finite?)
+  (:local-nicknames (#:arr #:coalton/lisparray) (#:math #:coalton/math))
+  (:export #:RotationError #:RotationOutputAliased
+           #:RotationStatus #:RotationSuccess #:RotationBadSize #:RotationNonFinite
+           #:rotation-given #:rotation-not-held #:rotation-half-turn #:rotation-no-rotation
+           #:exp! #:log! #:compose! #:normalize! #:rotate!))
+(cl:in-package #:coalton-geometry/rotation)
+(cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
+
+;;; Rotations of space as unit quaternions, the scalar part first: the exponential from a rotation vector, the
+;;; logarithm back, composition, and a rotation applied to a vector. docs/rotation.md is the contract: the
+;;; conventions, what is promised, and what each report means. docs/provenance.md says what was read.
+
+(coalton-toplevel
+  (define-exception RotationError
+    "A call that cannot be made at all."
+    (RotationOutputAliased String)
+    "An output array is one of the call's inputs.")
+
+  (derive Eq)
+  (repr :enum)
+  (define-type RotationStatus
+    "Outcome of a call, which is about its inputs. Every status but RotationSuccess writes nothing."
+    RotationSuccess
+    "Every rotation asked for has its answer or its report."
+    RotationBadSize
+    "An array's length is not what the call needs."
+    RotationNonFinite
+    "A number of an input is not finite.")
+
+  (declare rotation-given UFix)
+  (define rotation-given "The answer is written." 0)
+  (declare rotation-not-held UFix)
+  (define rotation-not-held "A number on the way to the answer is too large to hold. The answer's numbers are written as not numbers." 1)
+  (declare rotation-half-turn UFix)
+  (define rotation-half-turn "From log!: the rotation is a half turn or within the arithmetic's reach of one, where a vector and its negative are one rotation. The vector is written." 2)
+  (declare rotation-no-rotation UFix)
+  (define rotation-no-rotation "From log! and normalize!: every number of the quaternion is zero. The answer's numbers are written as not numbers." 3)
+
+  (declare half-turn-reach F64)
+  (define half-turn-reach "2^-50: a scalar part within this of nothing, beside the quaternion's largest number, is a half turn's." #.(cl:scale-float 1d0 -50))
+  (declare quarter-turn F64)
+  (define quarter-turn "The double nearest a quarter turn." #.(cl:/ cl:pi 2))
+
+  (declare all-finite? (arr:LispArray F64 -> Boolean))
+  (define (all-finite? values)
+    (for ((k 0 (+ k 1))) :while (< k (arr:length values))
+      (unless (finite? (arr:aref values k))
+        (return False)))
+    True)
+
+  (declare blank! (UFix * UFix * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (blank! i width report out reports)
+    (for ((k 0 (+ k 1))) :while (< k width)
+      (arr:set! out (+ (* width i) k) math:nan))
+    (arr:set! reports i report))
+
+  (inline)
+  (declare largest3 (F64 * F64 * F64 -> F64))
+  (define (largest3 x y z)
+    (max (abs x) (max (abs y) (abs z))))
+
+  (inline)
+  (declare root-of-squares3 (F64 * F64 * F64 -> F64))
+  (define (root-of-squares3 x y z)
+    (sqrt (+ (+ (* x x) (* y y)) (* z z))))
+
+  ;; ---- The exponential ------------------------------------------------------------------------
+
+  (declare one-exp! (arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (one-exp! vectors i out reports)
+    "The unit quaternion of the rotation vector numbered i. The angle is the vector's length, taken as its largest number times the length of the vector in units of that, so that no square overflows or underflows."
+    (let x = (arr:aref vectors (* 3 i)))
+    (let y = (arr:aref vectors (+ (* 3 i) 1)))
+    (let z = (arr:aref vectors (+ (* 3 i) 2)))
+    (let most = (largest3 x y z))
+    (let base = (* 4 i))
+    (when (zero? most)
+      (arr:set! out base 1.0d0)
+      (arr:set! out (+ base 1) 0.0d0)
+      (arr:set! out (+ base 2) 0.0d0)
+      (arr:set! out (+ base 3) 0.0d0)
+      (return (arr:set! reports i rotation-given)))
+    (let angle = (* most (root-of-squares3 (/ x most) (/ y most) (/ z most))))
+    (unless (finite? angle)
+      (return (blank! i 4 rotation-not-held out reports)))
+    (let half = (* 0.5d0 angle))
+    ;; sin(angle / 2) / angle, which is 1/2 - angle^2 / 48 + ... and has no singularity. The quotient loses nothing
+    ;; at a small angle, where the sine is its argument, so no series is needed; where half the angle is too small
+    ;; to be a normal number the vector part is too, and is right to the last place such a number has.
+    (let factor = (/ (sin half) angle))
+    (let scalar = (cos half))
+    ;; The one of the two with a scalar part not below zero.
+    (let sign = (if (< scalar 0.0d0) -1.0d0 1.0d0))
+    (arr:set! out base (* sign scalar))
+    (arr:set! out (+ base 1) (* sign (* factor x)))
+    (arr:set! out (+ base 2) (* sign (* factor y)))
+    (arr:set! out (+ base 3) (* sign (* factor z)))
+    (arr:set! reports i rotation-given))
+
+  (declare exp! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> RotationStatus))
+  (define (exp! vectors out reports)
+    "For each rotation vector, three doubles, an axis times an angle in radians: into out, four doubles, the unit quaternion of that rotation with its scalar part first and not below zero; and into reports whether it is given. Any status but RotationSuccess writes nothing. See docs/rotation.md."
+    (let (values count remainder) = (math:divMod (arr:length vectors) 3))
+    (unless (and (zero? remainder)
+                 (== (arr:length out) (* 4 count))
+                 (== (arr:length reports) count))
+      (return RotationBadSize))
+    (unless (all-finite? vectors)
+      (return RotationNonFinite))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (one-exp! vectors i out reports))
+    RotationSuccess)
+
+  ;; ---- The logarithm --------------------------------------------------------------------------
+
+  (declare one-log! (arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (one-log! quaternions i out reports)
+    "The rotation vector of the quaternion numbered i, of length at most a half turn. The quaternion is divided by its largest number first: the answer depends only on its direction."
+    (let w0 = (arr:aref quaternions (* 4 i)))
+    (let x0 = (arr:aref quaternions (+ (* 4 i) 1)))
+    (let y0 = (arr:aref quaternions (+ (* 4 i) 2)))
+    (let z0 = (arr:aref quaternions (+ (* 4 i) 3)))
+    (let most = (max (abs w0) (largest3 x0 y0 z0)))
+    (when (zero? most)
+      (return (blank! i 3 rotation-no-rotation out reports)))
+    ;; The one of the two with a scalar part not below zero.
+    (let sign = (if (< w0 0.0d0) -1.0d0 1.0d0))
+    (let w = (/ (* sign w0) most))
+    (let x = (/ (* sign x0) most))
+    (let y = (/ (* sign y0) most))
+    (let z = (/ (* sign z0) most))
+    (let length = (root-of-squares3 x y z))
+    (let base = (* 3 i))
+    (when (zero? length)
+      (arr:set! out base 0.0d0)
+      (arr:set! out (+ base 1) 0.0d0)
+      (arr:set! out (+ base 2) 0.0d0)
+      (return (arr:set! reports i rotation-given)))
+    ;; Twice the angle whose tangent is length / w, from the arctangent of whichever ratio is at most one.
+    (let angle = (* 2.0d0 (if (>= w length)
+                              (atan (/ length w))
+                              (- quarter-turn (atan (/ w length))))))
+    (let factor = (/ angle length))
+    (arr:set! out base (* factor x))
+    (arr:set! out (+ base 1) (* factor y))
+    (arr:set! out (+ base 2) (* factor z))
+    (arr:set! reports i (if (<= w half-turn-reach) rotation-half-turn rotation-given)))
+
+  (declare log! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> RotationStatus))
+  (define (log! quaternions out reports)
+    "For each quaternion, four doubles with the scalar part first, of any length but nothing: into out, three doubles, the rotation vector of the rotation it stands for, of length at most a half turn; and into reports whether it is given, and whether it is a half turn's. Any status but RotationSuccess writes nothing. See docs/rotation.md."
+    (let (values count remainder) = (math:divMod (arr:length quaternions) 4))
+    (unless (and (zero? remainder)
+                 (== (arr:length out) (* 3 count))
+                 (== (arr:length reports) count))
+      (return RotationBadSize))
+    (unless (all-finite? quaternions)
+      (return RotationNonFinite))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (one-log! quaternions i out reports))
+    RotationSuccess)
+
+  ;; ---- Composition ----------------------------------------------------------------------------
+
+  (declare write-quaternion! (UFix * F64 * F64 * F64 * F64 * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (write-quaternion! i w x y z out reports)
+    "A quaternion into its place with the sign that makes its scalar part not below zero, or the report that it is not held."
+    (unless (and (finite? w) (and (finite? x) (and (finite? y) (finite? z))))
+      (return (blank! i 4 rotation-not-held out reports)))
+    (let sign = (if (< w 0.0d0) -1.0d0 1.0d0))
+    (let base = (* 4 i))
+    (arr:set! out base (* sign w))
+    (arr:set! out (+ base 1) (* sign x))
+    (arr:set! out (+ base 2) (* sign y))
+    (arr:set! out (+ base 3) (* sign z))
+    (arr:set! reports i rotation-given))
+
+  (declare compose! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> RotationStatus))
+  (define (compose! a b out reports)
+    "For each pair of quaternions: into out the product a b, which is the rotation b and then the rotation a, with its scalar part not below zero; and into reports whether it is given. It is not brought to length one. Any status but RotationSuccess writes nothing. See docs/rotation.md."
+    (when (or (unsafe-pointer-eq? out a) (unsafe-pointer-eq? out b))
+      (throw (RotationOutputAliased "A product of quaternions is written over one of its factors.")))
+    (let (values count remainder) = (math:divMod (arr:length a) 4))
+    (unless (and (zero? remainder)
+                 (== (arr:length b) (* 4 count))
+                 (== (arr:length out) (* 4 count))
+                 (== (arr:length reports) count))
+      (return RotationBadSize))
+    (unless (and (all-finite? a) (all-finite? b))
+      (return RotationNonFinite))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (let aw = (arr:aref a (* 4 i)))
+      (let ax = (arr:aref a (+ (* 4 i) 1)))
+      (let ay = (arr:aref a (+ (* 4 i) 2)))
+      (let az = (arr:aref a (+ (* 4 i) 3)))
+      (let bw = (arr:aref b (* 4 i)))
+      (let bx = (arr:aref b (+ (* 4 i) 1)))
+      (let by = (arr:aref b (+ (* 4 i) 2)))
+      (let bz = (arr:aref b (+ (* 4 i) 3)))
+      (write-quaternion! i
+                         (- (- (- (* aw bw) (* ax bx)) (* ay by)) (* az bz))
+                         (+ (+ (+ (* aw bx) (* bw ax)) (* ay bz)) (negate (* az by)))
+                         (+ (+ (+ (* aw by) (* bw ay)) (* az bx)) (negate (* ax bz)))
+                         (+ (+ (+ (* aw bz) (* bw az)) (* ax by)) (negate (* ay bx)))
+                         out reports))
+    RotationSuccess)
+
+  (declare normalize! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> RotationStatus))
+  (define (normalize! quaternions out reports)
+    "For each quaternion: into out the quaternion of length one along it, with its scalar part not below zero; and into reports whether it is given. out may be quaternions itself. Any status but RotationSuccess writes nothing. See docs/rotation.md."
+    (let (values count remainder) = (math:divMod (arr:length quaternions) 4))
+    (unless (and (zero? remainder)
+                 (== (arr:length out) (* 4 count))
+                 (== (arr:length reports) count))
+      (return RotationBadSize))
+    (unless (all-finite? quaternions)
+      (return RotationNonFinite))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (let w0 = (arr:aref quaternions (* 4 i)))
+      (let x0 = (arr:aref quaternions (+ (* 4 i) 1)))
+      (let y0 = (arr:aref quaternions (+ (* 4 i) 2)))
+      (let z0 = (arr:aref quaternions (+ (* 4 i) 3)))
+      (let most = (max (abs w0) (largest3 x0 y0 z0)))
+      (if (zero? most)
+          (blank! i 4 rotation-no-rotation out reports)
+          (progn
+            (let w = (/ w0 most))
+            (let x = (/ x0 most))
+            (let y = (/ y0 most))
+            (let z = (/ z0 most))
+            (let length = (sqrt (+ (* w w) (+ (+ (* x x) (* y y)) (* z z)))))
+            (write-quaternion! i (/ w length) (/ x length) (/ y length) (/ z length) out reports))))
+    RotationSuccess)
+
+  ;; ---- A rotation applied to a vector ---------------------------------------------------------
+
+  (declare rotate! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> RotationStatus))
+  (define (rotate! quaternions vectors out reports)
+    "For each quaternion (w, u) and vector x: into out the vector x + 2 w (u cross x) + 2 u cross (u cross x), which is x turned by the rotation where the quaternion is of length one; and into reports whether it is given. Any status but RotationSuccess writes nothing. See docs/rotation.md."
+    (when (unsafe-pointer-eq? out vectors)
+      (throw (RotationOutputAliased "A vector is written over the vector it is turned from.")))
+    (let (values count remainder) = (math:divMod (arr:length quaternions) 4))
+    (unless (and (zero? remainder)
+                 (== (arr:length vectors) (* 3 count))
+                 (== (arr:length out) (* 3 count))
+                 (== (arr:length reports) count))
+      (return RotationBadSize))
+    (unless (and (all-finite? quaternions) (all-finite? vectors))
+      (return RotationNonFinite))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (let w = (arr:aref quaternions (* 4 i)))
+      (let ux = (arr:aref quaternions (+ (* 4 i) 1)))
+      (let uy = (arr:aref quaternions (+ (* 4 i) 2)))
+      (let uz = (arr:aref quaternions (+ (* 4 i) 3)))
+      (let x = (arr:aref vectors (* 3 i)))
+      (let y = (arr:aref vectors (+ (* 3 i) 1)))
+      (let z = (arr:aref vectors (+ (* 3 i) 2)))
+      ;; t = u cross x, and then u cross t.
+      (let tx = (- (* uy z) (* uz y)))
+      (let ty = (- (* uz x) (* ux z)))
+      (let tz = (- (* ux y) (* uy x)))
+      (let rx = (+ x (* 2.0d0 (+ (* w tx) (- (* uy tz) (* uz ty))))))
+      (let ry = (+ y (* 2.0d0 (+ (* w ty) (- (* uz tx) (* ux tz))))))
+      (let rz = (+ z (* 2.0d0 (+ (* w tz) (- (* ux ty) (* uy tx))))))
+      (if (and (finite? rx) (and (finite? ry) (finite? rz)))
+          (progn
+            (arr:set! out (* 3 i) rx)
+            (arr:set! out (+ (* 3 i) 1) ry)
+            (arr:set! out (+ (* 3 i) 2) rz)
+            (arr:set! reports i rotation-given))
+          (blank! i 3 rotation-not-held out reports)))
+    RotationSuccess))

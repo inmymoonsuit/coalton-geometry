@@ -1,10 +1,11 @@
 # Rotations of space
 
-**State: scope and contract, 2026-11-30. Nothing is built.** The module is general-purpose:
+**State: batch 11 is built, 2026-11-30**, and [its record](batch11.md) has what was
+measured; batches 12 and 13 are scope only. The module is general-purpose:
 it is written to the mathematics, not to one consumer's needs, and it is reviewed batch by
 batch by a reader who is given the contract and the commit and writes tests of their own.
 
-Package `coalton-geometry/rotation`, to be in `src/rotation.ct`.
+Package `coalton-geometry/rotation`, in [`src/rotation.ct`](../src/rotation.ct).
 
 ## What it is for
 
@@ -17,7 +18,7 @@ body turns past a half turn. This module is those, on unit quaternions.
 
 | Batch | What | State |
 | --- | --- | --- |
-| 11 | The exponential, from a rotation vector to a unit quaternion; the logarithm, back; the composition of two; a rotation applied to a vector | [The contract below](#batch-11-the-exponential-the-logarithm-composition-and-action) |
+| 11 | The exponential, from a rotation vector to a unit quaternion; the logarithm, back; the composition of two; a rotation applied to a vector | Built. [The contract below](#batch-11-the-exponential-the-logarithm-composition-and-action) |
 | 12 | The right and left Jacobians of the exponential, and their inverses, which are the Jacobians of the logarithm | Scope only: [what it will hold](#batch-12-the-jacobians) |
 | 13 | The angle of a rotation about a given axis, followed continuously across whole turns | Scope only: [what it will hold](#batch-13-an-angle-followed-about-an-axis) |
 
@@ -45,14 +46,24 @@ These fix what [the conventions page](../CONTEXT.md#rotations) left provisional.
 
 ## Batch 11: the exponential, the logarithm, composition and action
 
-Four calls. Each returns a `RotationStatus`, which is about its inputs and is one of
+Five calls. Each returns a `RotationStatus`, which is about its inputs and is one of
 `RotationSuccess`, `RotationBadSize` and `RotationNonFinite`; every status but the first
-writes nothing. An output that is one of the call's inputs is the error
-`RotationOutputAliased`, where the two can have one length. Nothing is allocated.
+writes nothing. Each takes `reports`, one number for each rotation it is asked for, with
+one meaning in every call:
+
+| | | |
+| --- | --- | --- |
+| 0 | `rotation-given` | The answer is written |
+| 1 | `rotation-not-held` | A number on the way to the answer is too large to hold. The answer's numbers are written as not numbers. No quaternion of length one, and no vector a caller could mean as an angle, ever meets it |
+| 2 | `rotation-half-turn` | From `log!` only. The answer is written |
+| 3 | `rotation-no-rotation` | From `log!` and `normalize!`: every number of the quaternion is zero. The answer's numbers are written as not numbers |
+ An output that is one of the call's inputs is
+the error `RotationOutputAliased`, where the two can have one length. Nothing is
+allocated.
 
 ### The exponential
 
-`exp!(vectors, out) -> RotationStatus`
+`exp!(vectors, out, reports) -> RotationStatus`
 
 For each rotation vector `v`, with `θ = |v|`, the unit quaternion of the rotation by `θ`
 about `v / θ`:
@@ -60,15 +71,20 @@ about `v / θ`:
     q  =  ± ( cos(θ / 2),  (sin(θ / 2) / θ) v )
 
 with the sign that makes the scalar part not below zero. At `v = 0` it is `(1, 0, 0, 0)`.
-Every finite vector has an answer, so there is no report.
+It is not held only for a vector whose length is above the largest double.
 
-The factor `sin(θ / 2) / θ` is `1/2` at zero and has no singularity; below `θ = 2^-10` it
-is taken from its series, `1/2 - θ²/48 + θ⁴/3840`, whose next term is below `2^-53` of it
-there.
+The factor `sin(θ / 2) / θ` is `1/2` at zero and has no singularity, and **it is taken
+as that quotient at every angle, with no series**: at a small angle the sine is its
+argument to the last place, and nothing is subtracted. *As built:* the draft took a series
+below `2^-10`; planted defects in it went unnoticed because it guarded nothing, and it was
+removed.
 
-**Promised:** each of the four numbers is within `2^-50 (1 + θ)` of exact. The `θ` is
-there because an angle of many turns is known only to its own rounding, `2^-52 θ`, and
-half of that is what the sine and the cosine of `θ / 2` move by.
+**Promised:** the scalar part is within `2^-50 (1 + θ)` of exact, and each number of the
+vector part within `2^-50 (1 + θ) min(1, θ)`, and one unit of the smallest number the
+format has besides. The second is a promise relative to the angle: a rotation of `10^-9`
+is held to as many places as a rotation of one. The `1 + θ` is there because an angle of
+many turns is known only to its own rounding, `2^-52 θ`, and half of that is what the sine
+and the cosine of `θ / 2` move by.
 
 ### The logarithm
 
@@ -81,20 +97,26 @@ length at most a half turn. With `(w, u)` replaced by its negative where `w` is 
 
 and `v = 0` where `u = 0`. **The quaternion need not be of length one**: the formula
 depends only on its direction, and a quaternion that has drifted from unit length by
-rounding gives the rotation vector of the unit quaternion along it. `reports` is one
-number a quaternion:
+rounding gives the rotation vector of the unit quaternion along it. It is divided by its
+largest number before anything else, so no quaternion of finite numbers is too large or
+too small for it, and `rotation-not-held` does not arise.
 
-| | | |
-| --- | --- | --- |
-| 0 | `log-given` | The vector is written |
-| 1 | `log-half-turn` | `|w| ≤ 2^-50 |q|`: the rotation is a half turn or within the arithmetic's reach of one, where `v` and `-v` are the same rotation and which is written depends on the sign of a number that is noise. **The vector is written**, the one the quaternion's own sign of `w` gives; a caller that needs continuity uses [the Jacobians' batch](#batch-12-the-jacobians) or keeps the quaternion |
-| 2 | `log-no-rotation` | Every number of the quaternion is zero: it is no rotation. Nothing but the report is written |
+**A half turn.** Where `|w|` is no more than `2^-50` of the quaternion's largest number,
+the rotation is a half turn or within the arithmetic's reach of one, where `v` and `-v`
+are the same rotation and which is written depends on the sign of a number that is noise.
+The report is `rotation-half-turn`, and **the vector is written**: the one the sign of the
+quaternion's own `w` gives, and for `w = 0` the one along its vector part. A caller that
+needs continuity through a half turn keeps the quaternion.
+
+The angle is twice the arctangent of whichever of `|u| / w` and `w / |u|` is at most one,
+the second taken from a quarter turn, so that no quotient overflows and the arctangent is
+never asked for an argument above one.
 
 **Promised:** each number of a vector given is within `2^-49` of exact, in radians.
 
 ### Composition
 
-`compose!(a, b, out) -> RotationStatus`
+`compose!(a, b, out, reports) -> RotationStatus`
 
 For each pair, the product `a b`, the rotation `b` and then `a`, with the sign that makes
 its scalar part not below zero:
@@ -109,14 +131,13 @@ caller's to call when it wants.
 **Promised:** each number is within `2^-51 |a| |b|` of exact.
 
 `normalize!(quaternions, out, reports) -> RotationStatus` divides each quaternion by its
-length, with the sign that makes its scalar part not below zero, and reports 0,
-`normalize-given`, or 1, `normalize-no-rotation`, where every number is zero and nothing is
-written. `out` may be `quaternions` itself: it is the one call here that works in place.
+length, with the sign that makes its scalar part not below zero. No quaternion of finite
+numbers is too large or too small for it; one of nothing is `rotation-no-rotation`. `out` may be `quaternions` itself: it is the one call here that works in place.
 **Promised:** each number is within `2^-51` of exact.
 
 ### A rotation applied to a vector
 
-`rotate!(quaternions, vectors, out) -> RotationStatus`
+`rotate!(quaternions, vectors, out, reports) -> RotationStatus`
 
 For each quaternion `q = (w, u)` and vector `x`:
 
@@ -147,7 +168,8 @@ calls `normalize!` first.
 
 The sine and the cosine within one unit in the last place, as [the ellipse module
 assumes](conic-ellipse.md#the-one-assumption-about-the-platform) and measures; and, new
-here, the arctangent of two arguments within two. The tests measure it.
+here, the arctangent of a number at most one within two. The logarithm's promise is tested
+through the exponential, so an arctangent worse than that would fail it.
 
 ## Batch 12: the Jacobians
 

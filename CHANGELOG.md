@@ -2,6 +2,14 @@
 
 Changes a caller can meet.
 
+## 0.11.0 — 2026-11-30
+
+New package `coalton-geometry/rotation`, rotations of space as unit quaternions with the
+scalar part first: `exp!` from rotation vectors, `log!` back to them with a half turn
+reported, `compose!`, `normalize!`, and `rotate!`, a rotation applied to a vector.
+[The contract](docs/rotation.md) and [batch 11's record](docs/batch11.md) have the rest.
+Nothing that was there changed.
+
 ## 0.10.0 — 2026-11-29
 
 New call `end-shape!` in `coalton-geometry/spline/curve`: for a plane curve clamped at an

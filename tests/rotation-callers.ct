@@ -1,0 +1,87 @@
+(cl:defpackage #:coalton-geometry/tests/rotation-callers
+  (:use #:coalton #:coalton-prelude)
+  (:local-nicknames (#:arr #:coalton/lisparray) (#:rotation #:coalton-geometry/rotation))
+  (:export #:exp-code #:log-code #:compose-code #:normalize-code #:rotate-code
+           #:exp-loop #:log-loop #:compose-loop #:normalize-loop #:rotate-loop))
+(cl:in-package #:coalton-geometry/tests/rotation-callers)
+(cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
+
+;;; A caller's side of the rotation module, compiled in a file and a package of its own.
+
+(coalton-toplevel
+  (declare status-code (rotation:RotationStatus -> UFix))
+  (define (status-code status)
+    (match status
+      ((rotation:RotationSuccess) 0)
+      ((rotation:RotationBadSize) 1)
+      ((rotation:RotationNonFinite) 2)))
+
+  (declare exp-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (exp-code vectors out reports)
+    "The status of exp! as a number."
+    (status-code (rotation:exp! vectors out reports)))
+
+  (declare log-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (log-code quaternions out reports)
+    "The status of log! as a number."
+    (status-code (rotation:log! quaternions out reports)))
+
+  (declare compose-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (compose-code a b out reports)
+    "The status of compose! as a number, or 108 for an output that is an input, and 199 for any other error."
+    (catch (status-code (rotation:compose! a b out reports))
+      ((the rotation:RotationError problem)
+       (match problem
+         ((rotation:RotationOutputAliased _) 108)))
+      (_ 199)))
+
+  (declare normalize-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (normalize-code quaternions out reports)
+    "The status of normalize! as a number."
+    (status-code (rotation:normalize! quaternions out reports)))
+
+  (declare rotate-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (rotate-code quaternions vectors out reports)
+    "The status of rotate! as a number, or 108 for an output that is an input, and 199 for any other error."
+    (catch (status-code (rotation:rotate! quaternions vectors out reports))
+      ((the rotation:RotationError problem)
+       (match problem
+         ((rotation:RotationOutputAliased _) 108)))
+      (_ 199)))
+
+  (declare exp-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (exp-loop vectors out reports tally count)
+    "count calls of exp!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (rotation:exp! vectors out reports) rotation:RotationSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare log-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (log-loop quaternions out reports tally count)
+    "count calls of log!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (rotation:log! quaternions out reports) rotation:RotationSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare compose-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix
+                         * arr:LispArray UFix * UFix -> Void))
+  (define (compose-loop a b out reports tally count)
+    "count calls of compose!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (rotation:compose! a b out reports) rotation:RotationSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare normalize-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (normalize-loop quaternions out reports tally count)
+    "count calls of normalize!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (rotation:normalize! quaternions out reports) rotation:RotationSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare rotate-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix
+                        * arr:LispArray UFix * UFix -> Void))
+  (define (rotate-loop quaternions vectors out reports tally count)
+    "count calls of rotate!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (rotation:rotate! quaternions vectors out reports) rotation:RotationSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1))))))

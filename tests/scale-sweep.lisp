@@ -254,6 +254,48 @@ scale to POWER, and those at OTHER-PLACES."
 (defun sweep-roster ()
   "The entries."
   (append (list
+   ;; An angle has no scale: the exponential of twice a vector is another rotation. What holds of it at every
+   ;; scale is that it is a quaternion of length one with a scalar part not below zero.
+   (sweep-entry "the exponential of a vector of any size is of length one"
+       (rotation:exp!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let ((out (make-array 8 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9)))
+         (sweep-need (rotation:exp! (sweep-array (doubles 0.3d0 -0.4d0 0.5d0 0d0 0d0 0.7d0) k) out reports) rotation:RotationSuccess)
+         (unless (every #'zerop reports)
+           (error "exp! gave none: reports ~S" reports))
+         (flet ((off (from) (abs (- 1d0 (loop :for j :from from :below (+ from 4) :sum (expt (aref out j) 2))))))
+           (list (sweep-out "off length one" (max (off 0) (off 4)) 0 :kind :within :bound 1d-15)
+                 (sweep-out "scalar parts below zero" (max 0d0 (- (aref out 0)) (- (aref out 4))) 0 :kind :within :bound 0d0))))))
+   ;; A quaternion of any length is the rotation of the one of length one along it: its logarithm and the unit
+   ;; quaternion do not move with its scale.
+   (sweep-entry "the logarithm and the unit quaternion, the quaternion scaled"
+       (rotation:log! rotation:normalize!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let ((quaternions (sweep-array (doubles 0.5d0 -0.25d0 1d0 0.75d0 -3d0 0.5d0 0.25d0 2d0) k))
+             (vectors (make-array 6 :element-type 'double-float :initial-element 0d0))
+             (units (make-array 8 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9)))
+         (sweep-need (rotation:log! quaternions vectors reports) rotation:RotationSuccess)
+         (unless (every #'zerop reports)
+           (error "log! gave none: reports ~S" reports))
+         (sweep-need (rotation:normalize! quaternions units reports) rotation:RotationSuccess)
+         (unless (every #'zerop reports)
+           (error "normalize! gave none: reports ~S" reports))
+         (list (sweep-out "vectors" vectors 0) (sweep-out "unit quaternions" units 0)))))
+   ;; A product moves with either factor, and a vector turned with the vector.
+   (sweep-entry "a product of quaternions, one factor scaled; a vector turned, the vector scaled"
+       (rotation:compose! rotation:rotate!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let ((product (make-array 4 :element-type 'double-float :initial-element 0d0))
+             (turned (make-array 3 :element-type 'double-float :initial-element 0d0)) (reports (indices 9)))
+         (sweep-need (rotation:compose! (sweep-array (doubles 0.5d0 -0.25d0 1d0 0.75d0) k) (doubles 0.8d0 0d0 0.6d0 0d0) product reports)
+                     rotation:RotationSuccess)
+         (unless (every #'zerop reports)
+           (error "compose! gave none: reports ~S" reports))
+         (sweep-need (rotation:rotate! (doubles 0.8d0 0d0 0.6d0 0d0) (sweep-array (doubles 1d0 -2d0 3d0) k) turned reports)
+                     rotation:RotationSuccess)
+         (unless (every #'zerop reports)
+           (error "rotate! gave none: reports ~S" reports))
+         (list (sweep-out "product" product 1) (sweep-out "turned" turned 1)))))
    ;; The control points scaled, the knots left: a direction does not move, a curvature moves by the scale to the
    ;; power -1, as a direction's derivatives in a control point do, and a curvature's by the power -2.
    (sweep-entry "the shape of a curve at its ends, the control points scaled"

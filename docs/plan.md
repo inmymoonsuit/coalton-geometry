@@ -1,8 +1,8 @@
 # Batch plan
 
 State: reviewed and accepted by the library's first consumer on 2026-11-22. **Batches 1
-to 10 are built** (records: [batch 1](batch1.md), [batch 2](batch2.md),
-[batch 3](batch3.md), [batch 4](batch4.md), [batch 5](batch5.md), [batch 6](batch6.md), [batch 7](batch7.md), [batch 8](batch8.md), [batch 9](batch9.md), [batch 10](batch10.md), and [an outside audit of the three](batch3a.md)); nothing else is. [The roadmap](../ROADMAP.md) has the
+to 11 are built** (records: [batch 1](batch1.md), [batch 2](batch2.md),
+[batch 3](batch3.md), [batch 4](batch4.md), [batch 5](batch5.md), [batch 6](batch6.md), [batch 7](batch7.md), [batch 8](batch8.md), [batch 9](batch9.md), [batch 10](batch10.md), [batch 11](batch11.md), and [an outside audit of the three](batch3a.md)); nothing else is. [The roadmap](../ROADMAP.md) has the
 consumer's ranking this plan follows; [the design notes](design.md) have the decisions
 every batch rests on.
 
@@ -37,7 +37,7 @@ need, adjusted so that nothing is built before what it stands on.
 | 8, built | `conic/ellipse` | The radius of curvature and the unit tangent at an angle, with their derivatives in the radii, the angle and the pair. [Its section](conic-ellipse.md#the-shape-at-an-angle) | nothing |
 | 9, built | `conic/parabola` | A point's distance from the focus less its distance from the directrix, with its derivatives in the point, the focus and the vertex; and the radius of curvature and the unit tangent at a point of the parabola, with theirs. [Contract](conic-parabola.md) | nothing |
 | 10, built | `spline/curve` | The direction in which a plane curve leaves a clamped end and its signed curvature there, with their derivatives in the three control points at the end. [Its section](spline-curve.md#the-shape-at-a-clamped-end) | 2 |
-| 11 | `rotation` | The exponential and the logarithm between rotation vectors and unit quaternions, composition, and a rotation applied to a vector. [Contract](rotation.md#batch-11-the-exponential-the-logarithm-composition-and-action) | nothing |
+| 11, built | `rotation` | The exponential and the logarithm between rotation vectors and unit quaternions, composition, and a rotation applied to a vector. [Contract](rotation.md#batch-11-the-exponential-the-logarithm-composition-and-action) | nothing |
 | 12 | `rotation` | The right and left Jacobians of the exponential and their inverses. [Scope](rotation.md#batch-12-the-jacobians) | 11 |
 | 13 | `rotation` | The angle of a rotation about an axis, followed across whole turns. [Scope](rotation.md#batch-13-an-angle-followed-about-an-axis) | 11 |
 | later | `measure` | Distances and angles between points, lines, planes and axes, with derivatives named where they do not exist | nothing |

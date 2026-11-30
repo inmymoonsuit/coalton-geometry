@@ -18,8 +18,9 @@ batch 6 ([its record](docs/batch6.md)), and the derivatives of a foot's angle, i
 ([its record](docs/batch7.md)), and its radius of curvature and unit tangent at an angle, in
 batch 8 ([its record](docs/batch8.md)), and [a parabola by its focus and its vertex](docs/conic-parabola.md),
 in batch 9 ([its record](docs/batch9.md)), and the shape of a spline at a clamped end, in batch 10
-([its record](docs/batch10.md)). That is the last of the seven things the first consumer asked for. Next are the general
-modules of the plan: rotations, measures, surfaces.
+([its record](docs/batch10.md)). That is the last of the seven things the first consumer asked for. The general
+modules of the plan follow: [rotations](docs/rotation.md), whose first batch is built ([its record](docs/batch11.md)),
+then measures and surfaces.
 
 ## Before a first module
 
