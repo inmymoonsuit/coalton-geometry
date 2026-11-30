@@ -107,6 +107,9 @@ written down.
 - **A fixture among the smallest numbers there are, and the sweep at those scales, belong
   to every routine.** A number too small to be normal is still an exact input. The reviews
   that found the three above used them, and the first tests did not.
+- **The test files are one package, and a name defined in two of them is the later file's for both.** A new
+  file's function of an old file's name passes its own tests and fails the old file's, and only where the whole
+  suite is run. `run-test-name-tests` refuses a name defined at the top of two files.
 - **At the smallest number itself, not a few above it.** A batch written after that rule
   had fixtures from four of the smallest numbers up, and the defect was at one: half of it
   rounds to nothing. It is [a rule of the library](../CONTEXT.md#where-every-routine-is-tried)

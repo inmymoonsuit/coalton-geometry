@@ -1,6 +1,6 @@
 (asdf:defsystem "coalton-geometry"
   :description "A general-purpose geometry library in Coalton: B-spline basis functions and curves with their derivatives, and the nearest parameter of a curve to a point with its derivatives, the feet of a point on an ellipse and its shape at an angle, a parabola by its focus and vertex, and rotations of space as unit quaternions. See ROADMAP.md for what follows."
-  :version "0.14.1"
+  :version "0.15.0"
   :license "MIT"
   :defsystem-depends-on ("coalton-asdf")
   :depends-on ("coalton")
@@ -42,7 +42,7 @@
                              (:ct-file "conic-parabola-callers") (:file "conic-parabola")
                              (:file "spline-curve-end")
                              (:ct-file "rotation-callers") (:file "rotation") (:file "rotation-jacobians") (:file "rotation-twist")
-                             (:ct-file "measure-callers") (:file "measure")
+                             (:ct-file "measure-callers") (:file "measure") (:file "measure-angles")
                              (:file "aliasing") (:file "scale-sweep") (:file "packages")
                              (:file "suite"))))
   :perform (asdf:test-op (operation system)

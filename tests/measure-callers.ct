@@ -2,7 +2,8 @@
   (:use #:coalton #:coalton-prelude)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:measure #:coalton-geometry/measure))
   (:export #:distance-code #:point-line-code #:point-plane-code #:line-line-code
-           #:distance-loop #:point-line-loop #:point-plane-loop #:line-line-loop))
+           #:distance-loop #:point-line-loop #:point-plane-loop #:line-line-loop
+           #:angle-code #:angle-about-code #:angle-loop #:angle-about-loop))
 (cl:in-package #:coalton-geometry/tests/measure-callers)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -63,4 +64,30 @@
     "count calls of line-line!. The calls that do not succeed are counted into tally[0]."
     (for () :repeat count
       (unless (== (measure:line-line! first second parallel out reports) measure:MeasureSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare angle-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (angle-code first second out reports)
+    "The status of angle! as a number."
+    (status-code (measure:angle! first second out reports)))
+
+  (declare angle-about-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                             * arr:LispArray UFix -> UFix))
+  (define (angle-about-code first second axes held out reports)
+    "The status of angle-about! as a number."
+    (status-code (measure:angle-about! first second axes held out reports)))
+
+  (declare angle-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (angle-loop first second out reports tally count)
+    "count calls of angle!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (measure:angle! first second out reports) measure:MeasureSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare angle-about-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
+                             * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (angle-about-loop first second axes held out reports tally count)
+    "count calls of angle-about!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (measure:angle-about! first second axes held out reports) measure:MeasureSuccess)
         (arr:set! tally 0 (+ (arr:aref tally 0) 1))))))

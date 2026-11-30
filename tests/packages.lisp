@@ -24,6 +24,40 @@
         :unless (equal stated sources)
           :collect (list name :listed stated :in-the-sources sources)))
 
+;;; The test files are one package, and a name defined in two of them is defined once: the later file's, for both.
+;;; The earlier file's tests then run the later one's function, or fail in it, and only where the whole suite is
+;;; run. So every name a test file defines at its top is held to be defined in one file.
+
+(defun test-definitions (texts)
+  "For an alist of a file's name and its text: every name defined at the top of more than one file, each with the
+files that define it."
+  (let ((seen (make-hash-table :test 'equal)) (twice '()))
+    (loop :for (file . text) :in texts
+          :do (with-input-from-string (stream text)
+                (loop :for line := (read-line stream nil) :while line
+                      :do (dolist (opener '("(defun " "(defmacro " "(defstruct " "(defparameter " "(defvar " "(defgeneric "))
+                            (when (and (> (length line) (length opener)) (string= opener line :end2 (length opener)))
+                              (let* ((start (+ (length opener) (if (char= (char line (length opener)) #\() 1 0)))
+                                     (end (or (position-if (lambda (c) (member c '(#\Space #\( #\)))) line :start start) (length line)))
+                                     (name (string-downcase (subseq line start end))))
+                                (pushnew file (gethash name seen) :test #'string=)))))))
+    (maphash (lambda (name files) (when (rest files) (push (cons name (sort (copy-list files) #'string<)) twice))) seen)
+    (sort twice #'string< :key #'car)))
+
+(defun run-test-name-tests ()
+  (let* ((root (asdf:system-source-directory "coalton-geometry"))
+         (texts (loop :for path :in (directory (merge-pathnames "tests/*.lisp" root))
+                      :collect (cons (file-namestring path) (uiop:read-file-string path :external-format :utf-8))))
+         (twice (test-definitions texts)))
+    (assert (null twice) () "Names defined at the top of more than one test file, each the later file's for both:~%~{    ~S~%~}" twice)
+    ;; Controls: a function defined in two files is found, a structure too, and a name defined once is not.
+    (assert (equal (test-definitions '(("one.lisp" . "(defun shared-name (x) x)
+(defun only-here () 1)") ("two.lisp" . "(defstruct (other-name (:include thing)) a)
+(defun shared-name (y) y)") ("three.lisp" . "(defstruct other-name b)")))
+                   '(("other-name" "three.lisp" "two.lisp") ("shared-name" "one.lisp" "two.lisp"))))
+    (assert (null (test-definitions '(("one.lisp" . "(defun a () 1)") ("two.lisp" . "(defun b () (a))")))))
+    (format t "TEST-NAMES-PASS files=~D~%" (length texts))))
+
 (defun run-package-tests ()
   (let* ((root (asdf:system-source-directory "coalton-geometry"))
          (listed (with-open-file (stream (merge-pathnames "public-packages.sexp" root) :external-format :utf-8)

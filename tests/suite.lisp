@@ -17,8 +17,10 @@
     run-rotation-jacobian-tests
     run-rotation-twist-tests
     run-measure-tests
+    run-measure-angle-tests
     run-aliasing-tests
     run-scale-sweep-tests
+    run-test-name-tests
     run-package-tests)
   "Every check of the library after the allocation control, in the order they run.")
 

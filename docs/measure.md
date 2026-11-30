@@ -2,7 +2,8 @@
 
 **State: batch 14 is built, 2026-11-30**, and [its record](batch14.md) has what was
 measured. It has been reviewed: [the review](review14.md) is kept as its reviewer wrote it,
-and [the answers](batch14a.md) say what each finding changed; batch 15 has its contract and is not built. Where the build changed a promise
+and [the answers](batch14a.md) say what each finding changed. Batch 15 is built too, and
+[its record](batch15.md) has what was measured. Where the build changed a promise
 this page says what changed, as [the rotations' page](rotation.md) does. The module is
 general-purpose: it is written to the mathematics, not to one consumer's needs, and it is
 reviewed batch by batch by a reader who is given the contract and the commit and writes
@@ -26,7 +27,7 @@ none.
 | Batch | What | State |
 | --- | --- | --- |
 | 14 | Distances: between two points; from a point to a line and to a plane, with the foot; between two lines, with the nearest point of each | [Its contract](#batch-14-distances); [built](batch14.md) |
-| 15 | Angles: between two directions; and from one direction to another about an axis, signed and followed across whole turns | [Its contract](#batch-15-angles); not built |
+| 15 | Angles: between two directions; and from one direction to another about an axis, signed and followed across whole turns | [Its contract](#batch-15-angles); [built](batch15.md) |
 
 **Not in scope:** segments, rays and half-planes, which need the ends looked at and are a
 later batch if they are wanted; distances to curves and surfaces, which are
@@ -76,11 +77,11 @@ measure, shared by every call of the module:
 | | | |
 | --- | --- | --- |
 | 0 | `measure-given` | Every number is written |
-| 1 | `measure-not-held` | A number of the answer, as the arithmetic rounds it, or a difference of two points it is made from, is too large to hold. Every place is written as not a number |
+| 1 | `measure-not-held` | A number of the answer, as the arithmetic rounds it, or a difference of two points it is made from, is too large to hold. Every place is written as not a number, but for `angle!`, whose angle and sine are numbers where a gradient is not, and are written |
 | 2 | `measure-no-direction` | A direction given is three zeros. Every place is written as not a number |
-| 3 | `measure-no-gradient` | The measure is written and has no gradient there: two points that are one, a point on the line it is measured from, directions that are parallel. The gradient's places are written as not numbers |
+| 3 | `measure-no-gradient` | The measure is written and has no gradient there: two points that are one, a point on the line it is measured from, directions whose cross product is nothing. The gradient's places are written as not numbers |
 | 4 | `measure-parallel` | From `line-line!` alone: the sine of the angle between the lines is no more than the tolerance given. The distance written is from the first line's point to the second line, and the points are that point and its foot |
-| 5 | `measure-along-axis` | From `angle-about!` alone: a direction is along the axis, or as near it as leaves the angle fewer than half its places. The angle is written as not a number, and the second number is written |
+| 5 | `measure-along-axis` | From `angle-about!` alone: a direction has nothing across the axis, as the arithmetic finds it, and no angle about it. The angle is written as not a number, and the sine as nothing |
 
 ## How the arithmetic is done
 
@@ -265,25 +266,50 @@ are a later batch's, with the gradients batch 15 names.
 
 ## Batch 15: angles
 
+*Built, 2026-11-30, with [the record](batch15.md).* The draft of this batch had a fixed
+`2^-26` in each call, below which a gradient or an angle was not written. Neither is here.
+The reviews of `twist!` and of batch 14 each found a fixed tolerance withholding an answer
+that was known, and [the conventions](../CONTEXT.md) ask for a tolerance to be the
+caller's. So each call writes what the arithmetic has, and writes beside it the sine that
+says how well it is known; a caller with a tolerance compares that sine with its own.
+
 ### Between two directions
 
 `angle!(first, second, out, reports) -> MeasureStatus`
 
-For each pair of directions `a` and `b`: `out` is seven doubles, the angle
-`θ = atan2(|a × b|, a · b)`, in `[0, π]`, and its gradients in `a` and in `b`.
+For each pair of directions `a` and `b`: `out` is eight doubles, the angle
+`θ = atan2(|a × b|, a · b)`, in `[0, π]`; its gradient in `a`, three doubles; its gradient
+in `b`, three; and `k = |a × b| / (|a| |b|)`, the sine of the angle, never written above
+one, which says how well the gradients are known.
 
 The angle is from the arctangent of the cross product's length over the dot product, and
 not from an arccosine or an arcsine alone: those lose half their places where the
-directions are nearly parallel or nearly square, and this form loses none anywhere.
+directions are nearly parallel or nearly square, and this form loses none anywhere. With
+`n̂` the unit vector along `a × b`, the gradients are
 
-- **Parallel directions, of one sense or opposite**, where `|a × b| / (|a| |b|)` is no
-  more than `2^-26`: `θ` is written, near nothing or near a half turn, the report is
-  `measure-no-gradient`, and the gradients are not numbers. The angle has a corner there,
-  as a distance has between two points that are one.
-- `measure-no-direction` where either is three zeros.
+    ∂θ/∂a  =  (â × n̂) / |a|            ∂θ/∂b  =  (n̂ × b̂) / |b|
 
-**Promised:** `θ` within `2^-50`, at every angle; each number of the gradient in `a`
-within `2^-48 / (|a| k)` with `k` the sine of the angle, and the same for `b`.
+each across its own direction, and each as long as that direction is short.
+
+- **Directions whose cross product is nothing**, each brought to length one: one direction
+  twice, or a direction and its opposite, and directions a last place or two apart, with a
+  sine up to about `2^-53`. `θ` is written, nothing or the double nearest a half turn; `k`
+  is written as nothing; the report is `measure-no-gradient`, and the gradients are not
+  numbers. The angle has a corner there, as a distance has between two points that are
+  one. **No tolerance decides it.** Directions a little farther apart than that are given
+  gradients, to the promise below, which says in `k` how little it then is.
+- **A direction among the smallest numbers has a gradient past the top of the format**,
+  since the gradient is as long as the direction is short. The report is
+  `measure-not-held`, the gradients are not numbers, and **the angle and the sine are
+  written**, being numbers all the same.
+- `measure-no-direction` where either is three zeros. Every place is not a number.
+
+**Promised:** `θ` within `2^-50`, at every angle, and `k` within `2^-50` of the sine; and,
+with `k` as it is written, each number of the gradient in `a` within `2^-48 / (|a| k)` and
+half the smallest number there is, and the same for `b`. **The angle is not held to its
+own size:** an angle of `10^-10` is known to `2^-50`, not to that many of its own places,
+since the cross product of two directions that close has few. Directions along the axes
+keep them, and an angle of `10^-200` between such is written exactly.
 
 ### From one direction to another about an axis
 
@@ -295,24 +321,31 @@ between the parts of `a` and `b` across `n`, counter-clockwise seen from the tip
 
     θ  =  atan2( (a × b) · n̂ ,  a⊥ · b⊥ )        a⊥ = a - (a · n̂) n̂
 
-and of its values a whole number of turns apart, the one nearest the angle held, as
-[`twist!`](rotation.md#batch-13-an-angle-followed-about-an-axis) follows its angle. A
-caller that wants the angle in `(-π, π]` gives an angle held of zero. The second number is
-the lesser of the sines of the angles `a` and `b` make with the axis, which says how well
-the angle is known.
+and of its values a whole number of turns apart, the one nearest the angle held, exactly
+as [`twist!`](rotation.md#batch-13-an-angle-followed-about-an-axis) follows its angle and
+by the same code: the candidate written is the nearest, but within the angle's own bound
+of a tie. A caller that wants the angle in `(-π, π]` gives an angle held of zero. The
+second number is `m`, the lesser of the sines of the angles `a` and `b` make with the
+axis, never written above one, which says how well the angle is known.
 
-- `measure-along-axis` where that second number is no more than `2^-26`: a direction
-  along the axis has no part across it and no angle about it. The angle is not a number,
-  and the second number is written.
+- **A direction with nothing across the axis**, as the arithmetic finds it: the axis's own
+  direction or its opposite, to the last place. The report is `measure-along-axis`, the
+  angle is not a number, and `m` is written as nothing. **No tolerance decides it.** A
+  direction a little off the axis is given an angle, to the promise below, which says in
+  `m` how little it then is: with `m` as written below `2^-49` it promises nothing.
 - `measure-no-direction` where any of the three is three zeros.
-- Reversing the axis negates the angle; exchanging `a` and `b` negates it.
+- Reversing the axis and the sign of the angle held negates the angle; so does exchanging
+  `a` and `b`, with the sign of the angle held.
+- `measure-not-held` does not arise, as it does not for `twist!`.
+- Any two of the three arrays of directions may be one array.
 
-**Promised,** with `m` the second number as written: `m` within `2^-50`, and the angle
-within `2^-49 / m`, and `2^-51` of itself besides, which is the whole turns added.
+**Promised,** with `m` as it is written: `m` within `2^-50` of the lesser sine, and the
+angle within `2^-49 / m`, and `2^-51` of itself besides, which is the whole turns added.
+Past `2^52` turns an angle held is no angle, as for `twist!`.
 
 The gradient of this angle has no place in this batch. In `a` it is `-(n̂ × a⊥) / |a⊥|²`
 and in `b` it is `(n̂ × b⊥) / |b⊥|²`; a later batch may write them, with the gradient of
-`twist!`'s angle, which is asked for too.
+`twist!`'s angle and of the distance between two lines, which are asked for too.
 
 ### What is got from what
 
@@ -322,22 +355,26 @@ and in `b` it is `(n̂ × b⊥) / |b⊥|²`; a later batch may write them, with 
 | The angle between two planes | `angle!` of their normals |
 | The angle between a line and a plane | a quarter turn less `angle!` of the direction and the normal, folded as for two lines |
 | A dihedral angle, signed, about the line two planes meet in | `angle-about!` of the two normals about that line's direction |
+| The signed angle of a plane, from one direction to another | `angle-about!` about `(0, 0, 1)`, with third numbers of zero |
 
-### How it will be checked
+### How it is checked
 
 - **Exact references.** The cross and dot products are rational; the angle is held by the
   cosine and the sine of the angle written, summed in rational intervals, being along the
   pair the arctangent is of, with whole turns taken out by an interval of π, as `twist!`'s
-  is.
-- **The meaning of each gradient**, in exact arithmetic, as in batch 14.
+  is. The gradients are rational numbers over the root of one, enclosed.
+- **The meaning of each gradient**, in exact arithmetic: the cosine of the angle of a
+  direction moved a little is the cosine, less the sine times the gradient times the move.
 - **Fixtures from one unit of the smallest number to the largest**, in each direction and
-  mixed; angles of nothing, a quarter turn, a half turn, and a hair from each; directions
-  along the axis and on both sides of `2^-26` of it; an angle followed through ten turns
-  each way; an angle held at the top of the format.
-- **A family in the plane**, as in batch 14: third numbers of zero in, zero out, and the
-  signed angle about `(0, 0, 1)` held to the arctangent of the plane's cross and dot.
+  mixed; angles of nothing, a quarter turn, a half turn, and a hair from each; forty pairs
+  of square directions, for the sine at one; directions along the axis, the axis's own at
+  another length, and to `10^-15` off it; an angle followed through ten turns each way; an
+  angle held at the top of the format, and beside a tie many turns out.
+- **A family in the plane**, as in batch 14: third numbers of zero in, a third number of
+  zero in each gradient out, and the signed angle about `(0, 0, 1)` held to the arctangent
+  of the plane's cross and dot.
 - **The two rosters, planted defects, allocation, an independent review.** No angle moves
-  with the scale of any direction.
+  with the scale of any direction; a gradient moves against its own direction's.
 
 ## Where the method is read
 
@@ -355,9 +392,10 @@ is built.
 2. **Lines by a point and a direction, planes by a point and a normal.** A plane by four
    numbers, a normal and an offset, is shorter and loses the places of a plane far from
    the origin; it is not offered.
-3. **`2^-26` for parallel directions and for along the axis**, in batch 15, as `twist!`
-   had it before its review. Batch 14's one tolerance became an argument when it was
-   built, and batch 15's are to be looked at the same way before it is.
+3. **No fixed tolerance, in either batch.** Batch 14's one tolerance is an argument;
+   batch 15's two, drafted at `2^-26`, are gone, and each call writes the sine a caller's
+   own tolerance is compared with. A caller that wants parallel directions or a direction
+   along an axis decided for it gets, at a tolerance of nothing, only the last place.
 4. **`line-line!` writes a pair of points for lines taken as parallel**, with a report,
    where it could have written none. A caller that draws the distance needs somewhere to
    draw it. For lines within the tolerance and not parallel the pair is not the nearest.

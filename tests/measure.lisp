@@ -10,7 +10,7 @@
 
 ;;; ---- Holding what is written -----------------------------------------------------------------
 
-(defstruct measure-record (answers 0) (not-held 0) (no-direction 0) (no-gradient 0) (parallel 0)
+(defstruct measure-record (answers 0) (not-held 0) (no-direction 0) (no-gradient 0) (parallel 0) (along-axis 0)
   (ratios (make-hash-table :test 'equal)))
 
 (defparameter *half-least* (expt 2 -1075) "Half the smallest number there is: what a rounding among them may cost.")

@@ -2,6 +2,17 @@
 
 Changes a caller can meet.
 
+## 0.15.0 — 2026-11-30
+
+New calls in `coalton-geometry/measure`: `angle!`, the angle between two directions, with
+its gradient in each and the sine that says how well they are known; and `angle-about!`,
+the signed angle from one direction to another about an axis, followed across whole turns
+from an angle held before as `twist!` follows its own, with the lesser of the sines the
+two directions make with the axis. New report `measure-along-axis`.
+[The contract](docs/measure.md#batch-15-angles) and [batch 15's record](docs/batch15.md)
+have the rest. Nothing that was there changed; the turns an angle is followed across are
+now counted in one internal file for `twist!` and `angle-about!` both.
+
 ## 0.14.1 — 2026-11-30
 
 The distances, after their review. [The review](docs/review14.md) is kept as written, and

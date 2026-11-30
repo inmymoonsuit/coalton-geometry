@@ -246,6 +246,18 @@ expected of each pair that can be one array. An entry of (key :exempt reason) ha
                           (make-array 8 :element-type 'double-float :initial-element 0d0) (indices 9)))
          (lambda (a) (mc:line-line-code (first a) (second a) 0d0 (third a) (fourth a)))
          '(((0 1) :same)))
+   ;; Two sets of directions may be one set: each is then at no angle from itself, and has no gradient.
+   (list "coalton-geometry/measure:angle!"
+         (lambda () (list (doubles 1d0 2d0 3d0) (doubles 1d0 2d0 3d0) (make-array 8 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (mc:angle-code (first a) (second a) (third a) (fourth a)))
+         '(((0 1) :same)))
+   ;; The two sets of directions and the axes are three numbers each, and any two of them may be one array: a
+   ;; direction that is its own axis is along it. An angle held is one number and an answer two.
+   (list "coalton-geometry/measure:angle-about!"
+         (lambda () (list (doubles 1d0 2d0 3d0) (doubles 1d0 2d0 3d0) (doubles 1d0 2d0 3d0) (doubles 0.5d0)
+                          (make-array 2 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (mc:angle-about-code (first a) (second a) (third a) (fourth a) (fifth a) (sixth a)))
+         '(((0 1) :same) ((0 2) :same) ((1 2) :same)))
    ;; Both ends of a cubic of seventeen control points: thirty-four numbers of the ends, and thirty-four of the
    ;; control points; two ends asked for, and two reports.
    (list "coalton-geometry/spline/curve:end-shape!"

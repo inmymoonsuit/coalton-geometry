@@ -381,6 +381,44 @@ scale to POWER, and those at OTHER-PLACES."
          (sweep-need (measure:line-line! first second 0d0 out reports) measure:MeasureSuccess)
          (unless (every #'zerop reports) (error "line-line! gave none: reports ~S" reports))
          (list (sweep-out "every number" out 0)))))
+   ;; An angle does not move with the length of a direction, nor with an axis's; its gradient in a direction
+   ;; moves against that direction's length, and for the longest direction is too small to be normal and loses places.
+   (sweep-entry "the angle between two directions, the first scaled"
+       (measure:angle!) 1d-13 '((-1020 1000 :exact) (1020 1020 :lost))
+     (lambda (k)
+       (let ((out (make-array 8 :element-type 'double-float :initial-element 0d0)) (reports (indices 9)))
+         (sweep-need (measure:angle! (sweep-array (doubles 0.25d0 0.5d0 1d0) k) (doubles 1d0 -0.75d0 0.5d0) out reports) measure:MeasureSuccess)
+         (unless (every #'zerop reports) (error "angle! gave no gradient: reports ~S" reports))
+         (list (sweep-out "the angle and the sine" (sweep-columns out 8 '(0 7)) 0)
+               (sweep-out "the gradient in the first direction" (sweep-columns out 8 '(1 2 3)) -1)
+               (sweep-out "the gradient in the second direction" (sweep-columns out 8 '(4 5 6)) 0)))))
+   (sweep-entry "the angle between two directions, the second scaled"
+       (measure:angle!) 1d-13 '((-1020 1000 :exact) (1020 1020 :lost))
+     (lambda (k)
+       (let ((out (make-array 8 :element-type 'double-float :initial-element 0d0)) (reports (indices 9)))
+         (sweep-need (measure:angle! (doubles 0.25d0 0.5d0 1d0) (sweep-array (doubles 1d0 -0.75d0 0.25d0) k) out reports) measure:MeasureSuccess)
+         (unless (every #'zerop reports) (error "angle! gave no gradient: reports ~S" reports))
+         (list (sweep-out "the angle and the sine" (sweep-columns out 8 '(0 7)) 0)
+               (sweep-out "the gradient in the first direction" (sweep-columns out 8 '(1 2 3)) 0)
+               (sweep-out "the gradient in the second direction" (sweep-columns out 8 '(4 5 6)) -1)))))
+   (sweep-entry "the angle about an axis, the directions scaled"
+       (measure:angle-about!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let ((out (make-array 2 :element-type 'double-float :initial-element 0d0)) (reports (indices 9)))
+         (sweep-need (measure:angle-about! (sweep-array (doubles 0.25d0 0.5d0 1d0) k) (sweep-array (doubles 1d0 -0.75d0 0.5d0) k)
+                                           (doubles 1d0 2d0 2d0) (doubles 40d0) out reports)
+                     measure:MeasureSuccess)
+         (unless (every #'zerop reports) (error "angle-about! gave none: reports ~S" reports))
+         (list (sweep-out "the angle and the sine" out 0)))))
+   (sweep-entry "the angle about an axis, the axis scaled"
+       (measure:angle-about!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let ((out (make-array 2 :element-type 'double-float :initial-element 0d0)) (reports (indices 9)))
+         (sweep-need (measure:angle-about! (doubles 0.25d0 0.5d0 1d0) (doubles 1d0 -0.75d0 0.5d0)
+                                           (sweep-array (doubles 0.25d0 0.5d0 0.5d0) k) (doubles 40d0) out reports)
+                     measure:MeasureSuccess)
+         (unless (every #'zerop reports) (error "angle-about! gave none: reports ~S" reports))
+         (list (sweep-out "the angle and the sine" out 0)))))
    ;; A quaternion and an axis are directions: the twist about the axis is the same at every scale of either.
    (sweep-entry "the twist about an axis, the quaternion scaled"
        (rotation:twist!) 1d-13 '((-1020 1020 :exact))

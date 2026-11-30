@@ -20,7 +20,7 @@ batch 8 ([its record](docs/batch8.md)), and [a parabola by its focus and its ver
 in batch 9 ([its record](docs/batch9.md)), and the shape of a spline at a clamped end, in batch 10
 ([its record](docs/batch10.md)). That is the last of the seven things the first consumer asked for. The general
 modules of the plan follow: [rotations](docs/rotation.md), whose three batches are built ([batch 11's record](docs/batch11.md), [batch 12's](docs/batch12.md), [batch 13's](docs/batch13.md)),
-then [measures](docs/measure.md), whose distances are built ([batch 14's record](docs/batch14.md)), and surfaces.
+then [measures](docs/measure.md), which are built ([batch 14's record](docs/batch14.md), [batch 15's](docs/batch15.md)), and surfaces.
 
 ## Before a first module
 
