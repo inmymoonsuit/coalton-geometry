@@ -2,7 +2,7 @@
 
 **State: batch 11 is built, 2026-11-30**, and [its record](batch11.md) has what was
 measured. It has been reviewed: [the review](review11.md) is kept as its reviewer wrote it,
-and [the answers](batch11a.md) say what each finding changed, here and in the code. Batch 12 is built too, and [its record](batch12.md) has what was measured; batch 13 is built, and [its record](batch13.md) has what was measured. The module is general-purpose:
+and [the answers](batch11a.md) say what each finding changed, here and in the code. Batch 12 is built too, and [its record](batch12.md) has what was measured; batch 13 is built, and [its record](batch13.md) has what was measured; it has been reviewed too, with [the review](review13.md) kept as written and [the answers](batch13a.md) beside it. The module is general-purpose:
 it is written to the mathematics, not to one consumer's needs, and it is reviewed batch by
 batch by a reader who is given the contract and the commit and writes tests of their own.
 
@@ -61,7 +61,7 @@ one meaning in every call:
 | 0 | `rotation-given` | The answer is written |
 | 1 | `rotation-not-held` | A number of the answer, as the arithmetic rounds it, is too large to hold. The answer's numbers are written as not numbers. Each call says when |
 | 2 | `rotation-half-turn` | The rotation is a half turn or within the arithmetic's reach of one. **The answer is written**, and is one of two that are the same rotation. Each call says where its reach is |
-| 3 | `rotation-no-rotation` | From `log!` and `normalize!`: every number of the quaternion is zero. The answer's numbers are written as not numbers |
+| 3 | `rotation-no-rotation` | From `log!`, `normalize!` and `twist!`: every number of the quaternion is zero. The answer's numbers are written as not numbers |
 
 **The order of refusals.** An output that is one of the call's inputs is the error
 `RotationOutputAliased`, raised before anything else is looked at, sizes included; it is
@@ -412,18 +412,29 @@ speak of.
 For each quaternion, an axis of three doubles and an angle held before: `out` is two
 doubles, **the angle of the twist that is nearest the angle held**, which is `φ` and a
 whole number of turns, and `cos(σ / 2)`, which says how much of the rotation is about the
-axis.
+axis. **It is never written above one**, though a rounding of its two lengths would have
+it so for one rotation in nine that has no swing: a caller may take an arccosine of it.
 
 - **The quaternion need not be of length one, nor the axis.** Both are taken as
   directions: each is divided by its largest number before anything else, and the axis by
   its length.
-- **A quaternion and its negative give one answer.** Negating both `w` and `p` moves
-  `atan2(p, w)` by a half turn and `φ` by a whole one, and the angle nearest the one held
-  is the same.
+- **A quaternion and its negative give one answer, bit for bit.** Negating both `w` and
+  `p` moves `atan2(p, w)` by a half turn and `φ` by a whole one, and the angle nearest the
+  one held is the same. A quaternion or an axis of another length gives the same answer to
+  the promise below, and bit for bit where the lengths differ by a power of two.
 - **Followed, not wrapped.** The angle written is within a half turn of the angle held,
   whatever that is. A caller that gives back each answer as the next call's `held` gets an
-  angle that is continuous as the hinge turns, through any number of turns. Where the
-  angle held is exactly a half turn from two candidates, either may be written.
+  angle that is continuous as the hinge turns, through any number of turns. **The
+  candidate written is the one nearest the angle held, but where the angle held is within
+  the angle's own bound of a half turn from two candidates**, the first part of the
+  promise below, about `2^-49 / c`; there either may be written. That is as narrow as the
+  twist's own angle is known, and it does not widen with the angle held: the turns are
+  counted against what is left of the angle held with a whole turn taken as two doubles
+  and their product formed with no rounding. *As built first*, the turns were a quotient
+  rounded, and within a rounding of the angle held from a tie the farther candidate was
+  written: one case in sixty at `10^15`. [The review](review13.md) found it.
+- **An answer cannot be written over the angle held**: it is two doubles a rotation and
+  the angle held is one. A caller that follows a batch copies every second number.
 
 - **Past `2^52` turns an angle held is not an angle.** Doubles are then more than a turn
   apart, and the answer is the angle held to its last place or two. The promise below says
@@ -434,9 +445,17 @@ axis.
 | | | |
 | --- | --- | --- |
 | 0 | `rotation-given` | The two numbers are written |
+| 4 | `rotation-ill-conditioned` | `cos(σ / 2)` as written is no more than `2^-26`: the rotation turns the axis nearly over, and the twist's angle has fewer than half its places. **Both numbers are written**, the angle to the promise below, which says how few |
+| 5 | `rotation-no-twist` | `w` and `p` are both nothing, as the arithmetic has them: the rotation turns the axis right over. The angle is written as not a number, and `cos(σ / 2)` as nothing |
 | 3 | `rotation-no-rotation` | Every number of the quaternion is zero. The two places are written as not numbers |
-| 5 | `rotation-no-twist` | `cos(σ / 2)` is no more than `2^-26`: the rotation turns the axis over, or as near it as leaves the twist's angle fewer than half its places. The two places are written as not numbers |
 | 6 | `rotation-no-axis` | Every number of the axis is zero. The two places are written as not numbers |
+
+**`cos(σ / 2)` is written wherever there is a rotation and an axis**, whatever the report:
+it is the number that says how near the axis is to being turned over. **No tolerance
+withholds an angle.** `2^-26` only names a report, as `2^20` does for the inverse
+Jacobian's, and a caller with another tolerance compares `cos(σ / 2)` with its own. *As
+built first*, at `2^-26` and below neither number was written; that was a fixed tolerance
+where [the conventions](../CONTEXT.md) ask for a tolerance to be the caller's.
 
 A quaternion of nothing is said before an axis of nothing. **`rotation-not-held` does not
 arise**: the angle written is the twist's own and whole turns of the angle held less it,
@@ -444,11 +463,18 @@ which is within a part in `2^52` of the angle held and no more than the largest 
 there is. *As drafted*, the table had a row for it; no finite angle held reaches it, the
 largest number there is included, and a report that cannot be given is not promised.
 
-**Promised.** With `c = cos(σ / 2)` as written: `c` is within `2^-50` of exact, and the
-angle within `2^-49 / c`, and `2^-51` of itself besides. The first is the twist's own
-conditioning, the angle of a vector `(w, p)` of length `c |q|` known to `2^-51 |q|` in
-each number; the second is the whole turns added, each the double nearest `2π`, and the
-rounding of the sum.
+**Promised.** With `c = cos(σ / 2)` as written: `c` is within `2^-50` of exact and no
+more than one, and the angle is within `2^-49 / c`, and `2^-51` of itself besides, of the
+candidate it is written for. The first is the twist's own conditioning, the angle of a
+vector `(w, p)` of length `c |q|` each of whose numbers is known to about `2^-51 |q|`,
+`p` a little less well than `w` since it is a product summed and divided; the second is
+the whole turns added, each the double nearest `2π`, and the rounding of the sum. Where
+`c` is below `2^-49` the first is more than a half turn and promises nothing.
+
+**The bound is not relative to the twist.** A twist of a small angle is written to
+`2^-49 / c` like any other, not to that many of its own places: `p` is a sum of products,
+and a small sum of large products has few places. With no swing it does keep them, and a
+twist of the smallest size there is, is written exactly.
 
 **How the angle is formed.** `(w, p)` and its negative are one line, and a half turn of
 the line's angle is a whole turn of the twist's, which the angle held decides anyway. So
@@ -465,9 +491,13 @@ a quarter turn where it is the second, and no quadrant is looked at.
 - **Followed.** A hinge turned through ten turns each way in steps below a half turn, each
   answer given back as the next `held`, arrives at the angle it was turned through. From
   an angle held many turns off, the answer is within a half turn of it.
-- **The edges.** No swing; a swing a hair short of a half turn, on both sides of `2^-26`;
-  the axis among the smallest numbers and the largest; a quaternion and its negative; a
-  twist of exactly a half turn; an angle held of `10^15`.
+- **The edges.** No swing, and the share about the axis no more than one where a rounding
+  passes it; a swing a hair short of a half turn, on both sides of `2^-26`; the axis among
+  the smallest numbers and the largest; a quaternion and its negative; a twist of exactly
+  a half turn; an angle held of `10^15`.
+- **Beside a tie.** Angles held a twentieth of a radian either side of a tie, `5 × 10^14`
+  turns out, and at every size from `2^43` to `2^52`: the candidate written is the nearer,
+  held exactly.
 - **The two rosters, planted defects, allocation**, as for every batch.
 
 ### What it does not do

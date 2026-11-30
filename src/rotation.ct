@@ -43,7 +43,7 @@
   (declare rotation-half-turn UFix)
   (define rotation-half-turn "The rotation is a half turn or within the arithmetic's reach of one: the scalar part of its quaternion is nothing beside its largest number. There a quaternion and its negative, and a rotation vector and its negative, are one rotation, and which of the two is written rests on the sign of a number that is noise. The answer is written." 2)
   (declare rotation-no-rotation UFix)
-  (define rotation-no-rotation "From log! and normalize!: every number of the quaternion is zero. The answer's numbers are written as not numbers." 3)
+  (define rotation-no-rotation "From log!, normalize! and twist!: every number of the quaternion is zero. The answer's numbers are written as not numbers." 3)
 
   (declare half-turn-reach F64)
   (define half-turn-reach "2^-50: a scalar part within this of nothing, beside the quaternion's largest number, is a half turn's." #.(cl:scale-float 1d0 -50))
@@ -297,7 +297,7 @@
   ;; ---- The Jacobians ---------------------------------------------------------------------------
 
   (declare rotation-ill-conditioned UFix)
-  (define rotation-ill-conditioned "From jacobian-inverse!: (angle / 2)^2 over the square of its sine is above 2^20, which it is near a whole turn, where the inverse does not exist, and at every angle above about 2^11. The matrix is written, and its last places are lost in that proportion." 4)
+  (define rotation-ill-conditioned "From jacobian-inverse!: (angle / 2)^2 over the square of its sine is above 2^20, which it is near a whole turn, where the inverse does not exist, and at every angle above about 2^11. The matrix is written, and its last places are lost in that proportion. From twist!: the share of the rotation about the axis is no more than 2^-26. The angle is written, with fewer than half its places." 4)
 
   (declare side-right UFix)
   (define side-right "The increment is applied after the rotation, in the rotation's own frame." 0)
@@ -453,14 +453,22 @@
   ;; ---- The angle of a rotation about an axis, followed ------------------------------------------
 
   (declare rotation-no-twist UFix)
-  (define rotation-no-twist "From twist!: the rotation turns the axis over, or as near it as leaves the angle about the axis fewer than half its places. The two places are written as not numbers." 5)
+  (define rotation-no-twist "From twist!: the rotation turns the axis right over, with nothing of it about the axis as the arithmetic has it, and every angle about the axis is as good as any other. The angle is written as not a number, and the share about the axis, which is nothing." 5)
   (declare rotation-no-axis UFix)
   (define rotation-no-axis "From twist!: every number of the axis is zero. The two places are written as not numbers." 6)
 
   (declare whole-turn F64)
   (define whole-turn "The double nearest a whole turn." #.(cl:* 2 cl:pi))
   (declare twist-least F64)
-  (define twist-least "2^-26: at or below this, the share of a rotation that is about the axis is none to speak of." #.(cl:scale-float 1d0 -26))
+  (define twist-least "2^-26: at or below this share of a rotation about the axis, the angle about it is written with fewer than half its places, and reported so." #.(cl:scale-float 1d0 -26))
+  (declare half-a-turn F64)
+  (define half-a-turn "The double nearest a half turn." #.cl:pi)
+  (declare whole-turn-rest F64)
+  (define whole-turn-rest "A whole turn less the double nearest it, as a double: twice what is left of pi after its nearest double." 2.4492935982947064d-16)
+  (declare whole-turn-high F64)
+  (define whole-turn-high "The leading 26 places of the double nearest a whole turn, for a product with no rounding." #.(cl:let* ((b (cl:* 2 cl:pi)) (c (cl:* 134217729d0 b))) (cl:- c (cl:- c b))))
+  (declare whole-turn-low F64)
+  (define whole-turn-low "The places of the double nearest a whole turn after its leading 26." #.(cl:let* ((b (cl:* 2 cl:pi)) (c (cl:* 134217729d0 b))) (cl:- b (cl:- c (cl:- c b)))))
 
   (inline)
   (declare angle-of (F64 * F64 -> F64))
@@ -479,10 +487,22 @@
           ((>= x 0.0d0) (- (+ x big) big))
           (True (+ (- x big) big))))
 
+  (inline)
+  (declare left-of-turns (F64 * F64 * F64 -> F64))
+  (define (left-of-turns held angle turns)
+    "The angle held, less a count of whole turns below 2^52, less an angle: with the product of the count and the double nearest a whole turn formed in two doubles with no rounding, and what a whole turn is beyond that double taken too. What is left is good to a few parts in 2^52 of a turn however many the turns are, where a quotient rounded is good only to a rounding of the angle held."
+    (let high = (* turns whole-turn))
+    (let wide = (* turns 134217729.0d0))
+    (let first = (- wide (- wide turns)))
+    (let second = (- turns first))
+    (let low = (+ (+ (+ (- (* first whole-turn-high) high) (* first whole-turn-low)) (* second whole-turn-high))
+                  (* second whole-turn-low)))
+    (- (- (- (- held high) low) (* turns whole-turn-rest)) angle))
+
   (declare one-twist! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64
                        * arr:LispArray UFix -> Void))
   (define (one-twist! quaternions axes held i out reports)
-    "The angle of the twist of the quaternion numbered i about its axis that is nearest the angle held, and the cosine of half the swing. The quaternion and the axis are each divided by their largest number, which is exact, so every number after is of ordinary size."
+    "The angle of the twist of the quaternion numbered i about its axis that is nearest the angle held, and the cosine of half the swing. The quaternion and the axis are each divided by their largest number, so that every number after is of ordinary size."
     (let w0 = (arr:aref quaternions (* 4 i)))
     (let x0 = (arr:aref quaternions (+ (* 4 i) 1)))
     (let y0 = (arr:aref quaternions (+ (* 4 i) 2)))
@@ -506,16 +526,23 @@
     (let long = (root-of-squares3 ax ay az))
     ;; p, the part of the vector part along the unit axis; and c, the length of (w, p) over the quaternion's.
     (let p = (/ (+ (+ (* x ax) (* y ay)) (* z az)) long))
-    (let c = (/ (sqrt (+ (* w w) (* p p))) (sqrt (+ (* w w) (+ (+ (* x x) (* y y)) (* z z))))))
-    (unless (> c twist-least)
-      (return (blank! i 2 rotation-no-twist out reports)))
-    ;; An angle of the twist, and then the whole turns that bring it nearest the angle held.
-    (let angle = (* 2.0d0 (angle-of p w)))
-    ;; The sum is a number whatever the angle held: the turns are that angle less one below a turn, over a turn and
-    ;; times it again, which is within a part in 2^52 of it and rounds to no more than the largest number there is.
-    (arr:set! out (* 2 i) (+ angle (* whole-turn (nearest-whole (/ (- (arr:aref held i) angle) whole-turn)))))
+    ;; No rounding makes the share more than the whole: it is written as one at most.
+    (let c = (min 1.0d0 (/ (sqrt (+ (* w w) (* p p))) (sqrt (+ (* w w) (+ (+ (* x x) (* y y)) (* z z)))))))
     (arr:set! out (+ (* 2 i) 1) c)
-    (arr:set! reports i rotation-given))
+    (when (and (zero? w) (zero? p))
+      (arr:set! out (* 2 i) math:nan)
+      (return (arr:set! reports i rotation-no-twist)))
+    ;; An angle of the twist, and then the whole turns that bring it nearest the angle held. The count of turns is
+    ;; a quotient rounded, and beside a tie it may be one off: what is left to the angle held, formed with no such
+    ;; rounding, says so. Past 2^52 turns doubles are more than a turn apart and there is nothing to mend.
+    (let angle = (* 2.0d0 (angle-of p w)))
+    (let count = (nearest-whole (/ (- (arr:aref held i) angle) whole-turn)))
+    (let left = (if (< (abs count) #.(cl:scale-float 1d0 52)) (left-of-turns (arr:aref held i) angle count) 0.0d0))
+    (let turns = (cond ((> left half-a-turn) (+ count 1.0d0))
+                       ((< left (negate half-a-turn)) (- count 1.0d0))
+                       (True count)))
+    (arr:set! out (* 2 i) (+ angle (* whole-turn turns)))
+    (arr:set! reports i (if (> c twist-least) rotation-given rotation-ill-conditioned)))
 
   (declare twist! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix
                    -> RotationStatus))

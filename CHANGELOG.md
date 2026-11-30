@@ -2,6 +2,21 @@
 
 Changes a caller can meet.
 
+## 0.13.1 — 2026-11-30
+
+`twist!`, after its review. [The review](docs/review13.md) is kept as written, and
+[the answers](docs/batch13a.md) say what each finding changed.
+
+- **Beside a tie the candidate nearest the angle held is written.** 0.13.0 counted the
+  turns by a quotient rounded, and within a rounding of the angle held from a tie wrote
+  the farther one, a whole turn off: one case in sixty at an angle held of `10^15`.
+- **`cos(σ / 2)` is never written above one.** 0.13.0 wrote `1 + 2^-51` for about one
+  rotation in nine that has no swing.
+- **At `2^-26` and below, both numbers are written**, with the report
+  `rotation-ill-conditioned`. 0.13.0 wrote neither and reported `rotation-no-twist`, which
+  is now given only where there is nothing of the rotation about the axis at all, and then
+  `cos(σ / 2)` is written as nothing.
+
 ## 0.13.0 — 2026-11-30
 
 New call in `coalton-geometry/rotation`: `twist!`, the angle of the part of a rotation

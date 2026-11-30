@@ -1,8 +1,9 @@
 # Batch 13: the angle of a rotation about an axis, followed
 
 State: completed 2026-11-30; both complete checks pass at safety 1 and safety 0 on Windows
-x86-64, SBCL 2.6.10 and the pinned Coalton compiler. It waits for its review, by a reader
-given the commit, the contract and the reference texts and none of what follows.
+x86-64, SBCL 2.6.10 and the pinned Coalton compiler. It has been reviewed since, by a reader
+given the commit, the contract and the reference texts and none of what follows:
+[the review](review13.md) and [the answers](batch13a.md), which changed three things here.
 
 ## What was built
 
