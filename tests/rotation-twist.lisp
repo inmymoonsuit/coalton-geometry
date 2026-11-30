@@ -1,0 +1,349 @@
+;;;; The angle of a rotation about an axis, followed, against docs/rotation.md. The share of the rotation that is
+;;;; about the axis is held to rational intervals. The angle is held as the logarithm is, by the exponential: an
+;;;; angle is the twist's where the cosine and the sine of its exact half are along (w, p), and the whole turns in
+;;;; it are taken out with an interval of pi.
+
+(in-package #:coalton-geometry/tests)
+
+;;; ---- Exact references ------------------------------------------------------------------------
+
+(defun exact-arctan-of-inverse (n bound)
+  "An interval that holds the arctangent of 1 / N, narrower than BOUND: its series alternates and its terms fall, so
+the sum lies between any two partial sums that follow one another."
+  (let ((sum 0) (power (/ 1 n)) (k 0) (square (* n n)))
+    (loop
+      (let ((term (/ power (1+ (* 2 k)))))
+        (when (< term bound)
+          (return (if (evenp k) (iv sum (+ sum term)) (iv (- sum term) sum))))
+        (if (evenp k) (incf sum term) (decf sum term))
+        (setf power (/ power square))
+        (incf k)))))
+
+(defparameter *exact-pi*
+  (let ((bound (expt 2 -1420)))
+    (iv- (iv* (iv 16) (exact-arctan-of-inverse 5 bound)) (iv* (iv 4) (exact-arctan-of-inverse 239 bound))))
+  "An interval that holds pi, narrower than 2^-1400: sixteen arctangents of a fifth less four of one in 239. It is
+that narrow so that a whole number of turns as large as a double can hold is still known to far below a double's
+last place.")
+
+(defstruct twist-record (answers 0) (no-twist 0) (no-rotation 0) (no-axis 0) (ratio 0))
+
+(defun twist-run (quaternions axes held)
+  (let* ((count (length held)) (out (basis-sentinel (* 2 count))) (reports (rotation-reports count)))
+    (assert (= 0 (rc:twist-code quaternions axes held out reports)))
+    (values out reports)))
+
+(defun twist-hold (label i what off bound record)
+  (assert (<= off bound) () "~A, ~D: ~A is off its exact value by ~E, and its bound is ~E." label i what
+          (float off 1d0) (float bound 1d0))
+  (setf (twist-record-ratio record) (max (twist-record-ratio record) (/ off bound))))
+
+(defun twist-angle-off (angle w along axis-square share-square)
+  "An upper bound of how far the double ANGLE is from an angle of the twist of a rotation with the rational scalar
+part W, the rational ALONG that is its vector part's product with the axis, and the squares of the axis's length and
+of the length of (w, p). The whole turns in the angle are taken out with the interval of pi; the half of what is left
+is rounded to a rational of few places, and the sine and the cosine of that widened by the rounding and by what the
+turns left unknown, since neither moves by more than its argument."
+  (let* ((near (rational angle)) (turn (iv* (iv 2) *exact-pi*))
+         (turns (round near (iv-middle turn)))
+         (left (iv- (iv near) (iv* (iv turns) turn)))
+         (half (/ (round (* (iv-middle left) (expt 2 259))) (expt 2 260)))
+         (radius (+ (/ (- (cdr left) (car left)) 4) (expt 2 -260))))
+    (multiple-value-bind (sine cosine) (exact-sine-cosine half)
+      (let* ((sine (iv (- (car sine) radius) (+ (cdr sine) radius)))
+             (cosine (iv (- (car cosine) radius) (+ (cdr cosine) radius)))
+             (p (iv/ (iv along) (iv-sqrt (iv axis-square))))
+             ;; The sine of the angle between the line of (cos, sin) and the line of (w, p).
+             (across (iv-most (iv/ (iv- (iv* sine (iv w)) (iv* cosine p)) (iv-sqrt (iv share-square))))))
+        ;; An arcsine is below x (1 + x^2) for an x below a half, and the angle is twice its half. Past that no more
+        ;; is said than that two lines are never more than a quarter turn apart: an angle held so large that doubles
+        ;; are turns apart has an answer that far off, and its bound allows it.
+        (if (< across 1/2)
+            (* 2 across (+ 1 (* across across)))
+            (cdr *exact-pi*))))))
+
+(defun twist-check (label quaternions axes held record)
+  "Every answer of a call held to docs/rotation.md: the report against what the rotation and the axis are, exactly;
+the cosine of half the swing within 2^-50; the angle within 2^-49 over that cosine and 2^-51 of itself of an angle of
+the twist, and within a half turn of the angle held."
+  (multiple-value-bind (out reports) (twist-run quaternions axes held)
+    (dotimes (i (length held))
+      (let* ((q (rationals-of quaternions (* 4 i) 4)) (a (rationals-of axes (* 3 i) 3)) (h (rational (aref held i)))
+             (report (aref reports i)) (angle (aref out (* 2 i))) (cosine (aref out (1+ (* 2 i)))))
+        (flet ((blank (wanted what)
+                 (assert (= report wanted) () "~A, ~D: ~A, and the report is ~D." label i what report)
+                 (assert (and (/= angle angle) (/= cosine cosine)) ()
+                         "~A, ~D: ~A, and ~S and ~S are written." label i what angle cosine)))
+          (cond
+            ((every #'zerop q) (blank rotation:rotation-no-rotation "no rotation") (incf (twist-record-no-rotation record)))
+            ((every #'zerop a) (blank rotation:rotation-no-axis "no axis") (incf (twist-record-no-axis record)))
+            (t
+             (let* ((w (first q)) (along (reduce #'+ (mapcar #'* (rest q) a))) (axis-square (reduce #'+ (mapcar #'* a a)))
+                    (share-square (+ (* w w) (/ (* along along) axis-square)))
+                    (c (iv/ (iv-sqrt (iv share-square)) (iv-length q)))
+                    (least (expt 2 -26)))
+               (cond
+                 ((= report rotation:rotation-no-twist)
+                  (assert (<= (car c) (* least (+ 1 (expt 2 -45)))) ()
+                          "~A, ~D: reported as no twist, and the share about the axis is ~E." label i (float (car c) 1d0))
+                  (blank rotation:rotation-no-twist "no twist")
+                  (incf (twist-record-no-twist record)))
+                 (t
+                  (assert (>= (cdr c) (* least (- 1 (expt 2 -45)))) ()
+                          "~A, ~D: the share about the axis is ~E, and the report is ~D." label i (float (cdr c) 1d0) report)
+                  (assert (= report rotation:rotation-given) () "~A, ~D: report ~D." label i report)
+                  (assert (and (basis-finite-p angle) (basis-finite-p cosine)) ()
+                          "~A, ~D: ~S and ~S are written as given." label i angle cosine)
+                  (incf (twist-record-answers record))
+                  (twist-hold label i "the cosine of half the swing" (shape-off cosine c) (expt 2 -50) record)
+                  (let ((bound (+ (/ (expt 2 -49) (car c)) (* (expt 2 -51) (abs (rational angle))))))
+                    (twist-hold label i "the angle" (twist-angle-off angle w along axis-square share-square) bound record)
+                    (assert (<= (abs (- (rational angle) h)) (+ (cdr *exact-pi*) bound)) ()
+                            "~A, ~D: the angle ~S is more than a half turn from the angle held, ~S." label i angle
+                            (aref held i)))))))))))
+    (values out reports)))
+
+(defun twist-cases (label record &rest cases)
+  "Cases of a quaternion, an axis and an angle held, as lists of numbers, checked as one call."
+  (flet ((gather (place)
+           (coerce (loop :for case :in cases
+                         :append (mapcar (lambda (x) (coerce x 'double-float)) (let ((part (funcall place case))) (if (listp part) part (list part)))))
+                   '(simple-array double-float (*)))))
+    (twist-check label (gather #'first) (gather #'second) (gather #'third) record)))
+
+;;; ---- What is known ---------------------------------------------------------------------------
+
+(defun twist-known-tests (record)
+  (let ((u least-positive-double-float) (top most-positive-double-float) (half-turn (coerce pi 'double-float)))
+    ;; No swing: a rotation about the axis alone, whose angle is the rotation's own.
+    (multiple-value-bind (out reports)
+        (twist-cases "about the axis alone" record
+                     '((1 0 0 0) (0 0 1) 0) '((1 0 0 1) (0 0 1) 0) '((1 0 0 -1) (0 0 5) 0) '((3 0 0 4) (0 0 1) 0)
+                     '((-3 0 0 4) (0 0 1) 0) '((-3 0 0 -4) (0 0 1) 0) '((3 0 0 -4) (0 0 1) 0)
+                     '((0.5 0.5 1 1) (1 2 2) 0) '((0.5 -0.5 -1 -1) (1 2 2) 100) '((0.5 0.5 1 1) (-1 -2 -2) -100))
+      (assert (every #'zerop reports))
+      (assert (and (= 0d0 (aref out 0)) (= 1d0 (aref out 1))) () "No rotation about an axis: ~S." (subseq out 0 2))
+      (assert (and (= (/ half-turn 2) (aref out 2)) (= (- (/ half-turn 2)) (aref out 4)))
+              () "A quarter turn each way: ~S and ~S." (aref out 2) (aref out 4))
+      (loop :for i :below 10 :do (assert (<= (abs (- 1d0 (aref out (1+ (* 2 i))))) 1d-15))))
+    ;; A twist of exactly a half turn: of the two angles a whole turn apart, the one on the side of the angle held.
+    (multiple-value-bind (out reports)
+        (twist-cases "a half turn about the axis" record
+                     '((0 0 0 1) (0 0 1) 3) '((0 0 0 1) (0 0 1) -3) '((0 0 0 -1) (0 0 2) 3) '((0 0 0 1) (0 0 1) 0)
+                     '((0 0 0 1) (0 0 1) 10) '((0 1 2 2) (1 2 2) -10))
+      (assert (every #'zerop reports))
+      (assert (and (= half-turn (aref out 0)) (= (- half-turn) (aref out 2)) (= half-turn (aref out 4))
+                   (= half-turn (abs (aref out 6))))
+              () "A half turn about the axis: ~S." out)
+      (assert (and (< (abs (- (aref out 8) (* 3 half-turn))) 1d-14) (< (abs (+ (aref out 10) (* 3 half-turn))) 1d-14))))
+    ;; A quaternion and its negative, and one of another length, are one rotation.
+    (let ((out (twist-cases "a quaternion and its negative" record
+                            '((0.3d0 -0.4d0 0.5d0 0.6d0) (1 2 2) 0.2d0) '((-0.3d0 0.4d0 -0.5d0 -0.6d0) (1 2 2) 0.2d0)
+                            '((3d200 -4d200 5d200 6d200) (1d-200 2d-200 2d-200) 0.2d0)
+                            '((-0.3d0 0.4d0 -0.5d0 -0.6d0) (1 2 2) -40) '((0.3d0 -0.4d0 0.5d0 0.6d0) (1 2 2) -40))))
+      (assert (and (<= (abs (- (aref out 0) (aref out 2))) 1d-15) (<= (abs (- (aref out 0) (aref out 4))) 1d-15)
+                   (<= (abs (- (aref out 6) (aref out 8))) 1d-14) (= (aref out 1) (aref out 3)))
+              () "A quaternion and its negative: ~S." out))
+    ;; The swing a hair short of a half turn, on both sides of 2^-26: with the axis the third, the quaternion
+    ;; (0.6 e, 1, 0, 0.8 e) has e / sqrt(1 + e^2) of itself about the axis.
+    (multiple-value-bind (out reports)
+        (apply #'twist-cases "a swing short of a half turn" record
+               (loop :for e :in (list (expt 2d0 -25) (* (expt 2d0 -26) (+ 1 (expt 2d0 -20))) (expt 2d0 -26)
+                                      (* (expt 2d0 -26) (- 1 (expt 2d0 -20))) (expt 2d0 -27) 0d0 u)
+                     :collect (list (list (* 0.6d0 e) 1 0 (* 0.8d0 e)) '(0 0 1) 1)))
+      (declare (ignore out))
+      (assert (equalp reports (indices 0 0 5 5 5 5 5)) () "On both sides of 2^-26: reports ~S." reports))
+    (multiple-value-bind (out reports)
+        (twist-cases "turned right over" record '((0 1 0 0) (0 0 1) 0) '((0 1 1 0) (0 0 3) 2) '((0 2 -1 0) (1 2 2) 0))
+      (declare (ignore out))
+      (assert (equalp reports (indices 5 5 5))))
+    ;; Among the smallest numbers there are, and the largest.
+    (multiple-value-bind (out reports)
+        (twist-cases "the smallest numbers and the largest" record
+                     (list (list u 0 0 0) (list 0 0 u) 0) (list (list u 0 0 u) (list 0 0 u) 0)
+                     (list (list u u (- u) u) (list u 0 0) 0) (list (list 0 0 0 u) (list u u u) 0)
+                     (list (list 1 0 0 u) (list 0 0 1) 0) (list (list 1 0 0 (expt 2d0 -600)) (list 0 0 u) 0)
+                     (list (list u u u u) (list u u (- u)) 7) (list (list (* 3 u) 0 (* 4 u) 0) (list 0 (* 5 u) 0) 0)
+                     (list (list top top (- top) top) (list top top top) 0) (list (list top 0 0 u) (list 0 0 top) 0)
+                     (list (list top 0 0 top) (list u 0 top) -9) (list (list u 0 0 top) (list top top top) 0)
+                     (list (list 1d300 0 0 1d-300) (list 0 0 1) 0) (list (list 1d-300 0 0 1d300) (list 0 0 1d-300) 0)
+                     (list (list top top top top) (list u u u) 0))
+      (assert (every #'zerop reports) () "Among the smallest numbers and the largest: reports ~S." reports)
+      (assert (and (= 0d0 (aref out 0)) (= 1d0 (aref out 1)) (= (/ half-turn 2) (aref out 2)) (= 1d0 (aref out 3))))
+      (assert (= (* 2 u) (aref out 8)) () "A twist of the smallest size there is: ~S." (aref out 8))
+      (assert (= (expt 2d0 -599) (aref out 10))))
+    ;; Nothing to turn, and nothing to turn about. A zero of either sign is a zero.
+    (multiple-value-bind (out reports)
+        (twist-cases "no rotation and no axis" record
+                     '((0 0 0 0) (0 0 1) 0) '((1 0 0 0) (0 0 0) 0) '((0 0 0 0) (0 0 0) 0) '((-0d0 0 -0d0 0) (1 1 1) 0)
+                     '((1 2 3 4) (0 -0d0 0) 5) '((1 0 0 1) (0 0 1) 0))
+      (declare (ignore out))
+      (assert (equalp reports (indices 3 6 3 3 6 0))))
+    ;; An angle held many turns off: the answer is within a half turn of it, as far as a double tells angles apart.
+    (multiple-value-bind (out reports)
+        (apply #'twist-cases "an angle held far off" record
+               (loop :for held :in (list 1d3 -1d3 12345.678d0 1d9 1d15 -1d15 (expt 2d0 52) (* 6 (expt 2d0 52)) (expt 2d0 60)
+                                         1d100 -1d300 (expt 2d0 1022))
+                     :collect (list '(0.3 -0.4 0.5 0.6) '(1 2 2) held)))
+      (assert (every #'zerop reports))
+      (assert (<= (abs (- (aref out 8) 1d15)) 3.3d0)))
+    ;; At the top of the format too: the angle nearest the largest number there is, is a number.
+    (multiple-value-bind (out reports)
+        (apply #'twist-cases "an angle held at the top of the format" record
+               (loop :for q :in '((0.3 -0.4 0.5 0.6) (1 0 0 1) (1 0 0 -1) (0 0 0 1) (1 0 0 0) (3 0 0 4) (3 0 0 -4))
+                     :append (list (list q '(0 0 1) top) (list q '(0 0 1) (- top)))))
+      (assert (every #'zerop reports) () "An angle held at the top of the format: reports ~S." reports)
+      (assert (loop :for i :below 14 :always (= (abs (aref out (* 2 i))) top)) () "At the top of the format: ~S." out))
+    (format t "ROTATION-TWIST-KNOWN-PASS~%")))
+
+;;; ---- The meaning: a swing after a twist of a known angle -----------------------------------
+
+(defun twist-meaning-tests (record)
+  "A rotation built as a swing after a twist of a known angle, the product formed exactly, gives that angle back, and
+the cosine of half the swing's. The axes are of whole numbers with whole lengths, and each swing's axis is across its
+twist's exactly."
+  (let ((count 0))
+    (loop :for (axis length across) :in '(((0 0 1) 1 (1 0 0)) ((1 2 2) 3 (2 -1 0)) ((-3 0 4) 5 (0 1 0)) ((2 3 6) 7 (3 -2 0)))
+          :do (let ((unit (/ 1 (rational (sqrt (coerce (reduce #'+ (mapcar #'* across across)) 'double-float))))))
+                (dolist (theta '(-3d0 -1d0 0d0 1d-9 0.7d0 2.5d0 3.1d0))
+                  (dolist (sigma (list 0d0 0.5d0 -2d0 3d0 (- pi 1d-3) (- pi 1d-6) (+ pi 1d-5)))
+                    (dolist (twist-first '(t nil))
+                      (let* ((twist (cons (rational (cos (/ theta 2)))
+                                          (mapcar (lambda (x) (* (rational (sin (/ theta 2))) (/ x length))) axis)))
+                             (swing (cons (rational (cos (/ sigma 2)))
+                                          (mapcar (lambda (x) (* (rational (sin (/ sigma 2))) unit x)) across)))
+                             (product (if twist-first (exact-product swing twist) (exact-product twist swing)))
+                             (quaternion (coerce (mapcar (lambda (x) (coerce x 'double-float)) product) '(simple-array double-float (*))))
+                             (axes (coerce (mapcar (lambda (x) (coerce x 'double-float)) axis) '(simple-array double-float (*))))
+                             (share (abs (cos (/ sigma 2)))))
+                        (multiple-value-bind (out reports) (twist-check "a swing and a twist" quaternion axes (doubles (+ theta 0.3d0)) record)
+                          (assert (= 0 (aref reports 0)))
+                          (assert (<= (abs (- (aref out 0) theta)) (+ (expt 2d0 -48) (/ (expt 2d0 -49) share))) ()
+                                  "A twist of ~S about ~S and a swing of ~S: the angle written is ~S." theta axis sigma (aref out 0))
+                          (assert (<= (abs (- (aref out 1) share)) 1d-15) ()
+                                  "A swing of ~S: the cosine of its half is written as ~S." sigma (aref out 1))
+                          (incf count))))))))
+    (format t "ROTATION-TWIST-MEANING-PASS rotations=~D~%" count)))
+
+;;; ---- Followed ----------------------------------------------------------------------------------
+
+(defun twist-followed-tests ()
+  "A hinge about (1, 2, 2) turned through more than ten turns each way in steps below a half turn, each answer given
+back as the next call's angle held, is at every step at the angle it was turned to: alone, and under a swing."
+  (let ((axis (doubles 1d0 2d0 2d0)) (steps 0))
+    (dolist (swing (list nil (exp-run (doubles 0.8d0 -0.4d0 0d0)) (exp-run (doubles -2d0 1d0 0d0))))
+      (let ((held 0d0))
+        (flet ((turn-to (theta)
+                 (let* ((quaternion (exp-run (doubles (/ theta 3) (* 2 (/ theta 3)) (* 2 (/ theta 3)))))
+                        (quaternion (if swing (compose-run swing quaternion) quaternion)))
+                   (multiple-value-bind (out reports) (twist-run quaternion axis (doubles held))
+                     (assert (= 0 (aref reports 0)))
+                     (assert (<= (abs (- (aref out 0) theta)) 1d-12) ()
+                             "The hinge turned to ~S from ~S: the angle written is ~S." theta held (aref out 0))
+                     (setf held (aref out 0))
+                     (incf steps)))))
+          (loop :for n :from 0 :to 80 :do (turn-to (* 0.9d0 n)))
+          (loop :for n :from 80 :downto -80 :do (turn-to (* 0.9d0 n)))
+          (loop :for n :from -80 :to 0 :do (turn-to (* 0.9d0 n)))
+          (assert (<= (abs held) 1d-12)))))
+    (format t "ROTATION-TWIST-FOLLOWED-PASS steps=~D~%" steps)))
+
+;;; ---- A family ------------------------------------------------------------------------------------
+
+(defun twist-family (record)
+  "Quaternions, axes and angles held of every size and sign, and quaternions with little of themselves about the
+axis, down through 2^-26 of it."
+  (flet ((number (span) (coerce (* (- (basis-random 2001) 1000) 1/1000 span) 'double-float)))
+    (let ((quaternions '()) (axes '()) (held '()) (count 0)
+          (sizes (list least-positive-double-float (expt 2d0 -1070) (expt 2d0 -1022) 1d-300 1d-150 1d-20 1d-3 1d0 7d0 1d10 1d150
+                       1d300 (expt 2d0 1020)))
+          (spans (list 0d0 1d0 10d0 1d3 1d9 1d15 1d30)))
+      (flet ((add (quaternion axis angle)
+               (setf quaternions (append quaternion quaternions) axes (append axis axes))
+               (push angle held)
+               (incf count)))
+        (dolist (size sizes)
+          (dolist (reach (list least-positive-double-float 1d-200 1d0 1d200 (expt 2d0 1020)))
+            (dotimes (n 3)
+              (add (list (* size (number 1)) (* size (number 1)) (* size (number 1)) (* size (number 1)))
+                   (list (* reach (number 1)) (* reach (number 1)) (* reach (number 1)))
+                   (number (nth (mod (+ n count) (length spans)) spans))))))
+        ;; Little of the rotation about the axis: a share e of the numbers along it, and the rest across.
+        (dolist (e (list 1d-3 1d-7 (* 1.5d0 (expt 2d0 -26)) (* 1.01d0 (expt 2d0 -26)) (* 0.99d0 (expt 2d0 -26))
+                         (* 0.7d0 (expt 2d0 -26)) 1d-10 1d-300))
+          (dotimes (n 6)
+            (add (list (* e (number 1)) (number 1) (number 1) (* e (number 1))) (list 0d0 0d0 (number 5)) (number 10))
+            (add (list (* e (number 1)) (* e (number 1)) (number 1) (number 1)) (list (number 5) 0d0 0d0) (number 10)))))
+      (twist-check "the family" (coerce quaternions '(simple-array double-float (*)))
+                   (coerce axes '(simple-array double-float (*))) (coerce held '(simple-array double-float (*))) record)
+      count)))
+
+;;; ---- Refusals --------------------------------------------------------------------------------
+
+(defun twist-refusal-tests ()
+  (let ((quaternions (doubles 1d0 0d0 0d0 0d0 0.5d0 0.5d0 0.5d0 0.5d0)) (axes (doubles 0d0 0d0 1d0 1d0 2d0 2d0))
+        (held (doubles 0d0 1d0)))
+    (flet ((refused (code what quaternions axes held out-size reports-size)
+             (let* ((out (basis-sentinel out-size)) (reports (rotation-reports reports-size))
+                    (found (rc:twist-code quaternions axes held out reports)))
+               (assert (= found code) () "~A: wanted status ~D and got ~D." what code found)
+               (assert (and (basis-untouched-p out) (every (lambda (x) (= x 99)) reports)) ()
+                       "~A: refused, and something was written." what))))
+      (refused 1 "a quaternion that is not whole" (doubles 1d0 0d0 0d0 0d0 0.5d0 0.5d0 0.5d0) axes held 4 2)
+      (refused 1 "a quaternion too many" (doubles 1d0 0d0 0d0 0d0 0.5d0 0.5d0 0.5d0 0.5d0 1d0 0d0 0d0 0d0) axes held 4 2)
+      (refused 1 "an axis that is not whole" quaternions (doubles 0d0 0d0 1d0 1d0 2d0) held 4 2)
+      (refused 1 "an axis too many" quaternions (doubles 0d0 0d0 1d0 1d0 2d0 2d0 0d0 0d0 1d0) held 4 2)
+      (refused 1 "an angle held too many" quaternions axes (doubles 0d0 1d0 2d0) 4 2)
+      (refused 1 "an angle held too few" quaternions axes (doubles 0d0) 4 2)
+      (refused 1 "an output too short" quaternions axes held 3 2)
+      (refused 1 "an output too long" quaternions axes held 5 2)
+      (refused 1 "an output of one number a rotation" quaternions axes held 2 2)
+      (refused 1 "reports too few" quaternions axes held 4 1)
+      (refused 1 "reports too many" quaternions axes held 4 3)
+      (dolist (bad (list sb-ext:double-float-positive-infinity sb-ext:double-float-negative-infinity
+                         (- sb-ext:double-float-positive-infinity sb-ext:double-float-positive-infinity)))
+        (refused 2 "a quaternion that is not finite" (doubles 1d0 0d0 0d0 0d0 0.5d0 0.5d0 bad 0.5d0) axes held 4 2)
+        (refused 2 "an axis that is not finite" quaternions (doubles 0d0 0d0 1d0 1d0 2d0 bad) held 4 2)
+        (refused 2 "an angle held that is not finite" quaternions axes (doubles bad 1d0) 4 2)
+        ;; A size that is wrong is said before a number that is not finite.
+        (refused 1 "a wrong size and a number that is not finite" quaternions axes (doubles bad 1d0) 4 3)))
+    (assert (= 0 (rc:twist-code (doubles) (doubles) (doubles) (doubles) (indices))))
+    ;; The inputs are read and not written.
+    (let ((q (copy-seq quaternions)) (a (copy-seq axes)) (h (copy-seq held)))
+      (twist-run quaternions axes held)
+      (assert (and (same-bits-p q quaternions) (same-bits-p a axes) (same-bits-p h held))))
+    (format t "ROTATION-TWIST-REFUSALS-PASS~%")))
+
+(defun twist-batch-tests ()
+  (let* ((quaternions (doubles 0.3d0 -0.4d0 0.5d0 0.6d0 0d0 1d0 0d0 0d0 0d0 0d0 0d0 0d0 -2d0 1d0 0.5d0 7d0))
+         (axes (doubles 1d0 2d0 2d0 0d0 0d0 1d0 0d0 1d0 0d0 0d0 0d0 0d0)) (held (doubles 0d0 1d0 2d0 -50d0)) (count 4))
+    (multiple-value-bind (whole whole-reports) (twist-run quaternions axes held)
+      (assert (equalp whole-reports (indices 0 5 3 6)))
+      (dotimes (i count)
+        (multiple-value-bind (one report)
+            (twist-run (subseq quaternions (* 4 i) (* 4 (1+ i))) (subseq axes (* 3 i) (* 3 (1+ i))) (subseq held i (1+ i)))
+          (assert (and (same-bits-p one (subseq whole (* 2 i) (* 2 (1+ i)))) (= (aref report 0) (aref whole-reports i))) ()
+                  "twist!: number ~D of the batch differs from its own call." i))))
+    (let* ((tally (indices 0)) (out (basis-sentinel 8)) (reports (rotation-reports 4))
+           (bytes (bytes-a-call (lambda (rounds) (rc:twist-loop quaternions axes held out reports tally rounds)) 20000)))
+      (assert (zerop bytes) () "twist! allocates ~S bytes a call of 4." bytes)
+      (assert (= 0 (aref tally 0)))
+      (format t "ROTATION-TWIST-BATCH-PASS allocation: ~D bytes a call of 4~%" bytes))))
+
+(defun run-rotation-twist-tests ()
+  (let ((record (make-twist-record)))
+    (twist-known-tests record)
+    (twist-meaning-tests record)
+    (twist-followed-tests)
+    (twist-refusal-tests)
+    (let ((count (twist-family record)))
+      (assert (and (plusp (twist-record-answers record)) (plusp (twist-record-no-twist record))
+                   (plusp (twist-record-no-rotation record)) (plusp (twist-record-no-axis record)))
+              () "A kind of answer was never reached: ~S answers, ~S no twist, ~S no rotation, ~S no axis."
+              (twist-record-answers record) (twist-record-no-twist record) (twist-record-no-rotation record)
+              (twist-record-no-axis record))
+      (format t "ROTATION-TWIST-PASS family=~D answers=~D no-twist=~D no-rotation=~D no-axis=~D~%" count
+              (twist-record-answers record) (twist-record-no-twist record) (twist-record-no-rotation record)
+              (twist-record-no-axis record))
+      (format t "ROTATION-TWIST-BOUND worst-error=~,3F of its bound~%" (float (twist-record-ratio record) 1d0))))
+  (twist-batch-tests))

@@ -2,7 +2,7 @@
 
 **State: batch 11 is built, 2026-11-30**, and [its record](batch11.md) has what was
 measured. It has been reviewed: [the review](review11.md) is kept as its reviewer wrote it,
-and [the answers](batch11a.md) say what each finding changed, here and in the code. Batch 12 is built too, and [its record](batch12.md) has what was measured; batch 13 has its contract and is not built. The module is general-purpose:
+and [the answers](batch11a.md) say what each finding changed, here and in the code. Batch 12 is built too, and [its record](batch12.md) has what was measured; batch 13 is built, and [its record](batch13.md) has what was measured. The module is general-purpose:
 it is written to the mathematics, not to one consumer's needs, and it is reviewed batch by
 batch by a reader who is given the contract and the commit and writes tests of their own.
 
@@ -21,7 +21,7 @@ body turns past a half turn. This module is those, on unit quaternions.
 | --- | --- | --- |
 | 11 | The exponential, from a rotation vector to a unit quaternion; the logarithm, back; the composition of two; a rotation applied to a vector | Built. [The contract below](#batch-11-the-exponential-the-logarithm-composition-and-action) |
 | 12 | The right and left Jacobians of the exponential, their inverses, which are the Jacobians of the logarithm, and the matrix of a rotation | Built. [Its contract](#batch-12-the-jacobians) |
-| 13 | The angle of a rotation about a given axis, followed continuously across whole turns | [Its contract](#batch-13-an-angle-followed-about-an-axis); not built |
+| 13 | The angle of a rotation about a given axis, followed continuously across whole turns | [Its contract](#batch-13-an-angle-followed-about-an-axis); [built](batch13.md) |
 
 **Not in scope:** rotation matrices as a stored form, Euler angles, rigid motions (a
 rotation with a translation), interpolation between rotations, and rotations of the
@@ -384,7 +384,7 @@ angle at which each hands over is chosen above, not taken from either paper.
 
 ## Batch 13: an angle followed about an axis
 
-*Contract, 2026-11-30; not built.* One call, with the statuses and the rules of
+*Contract, 2026-11-30; built, with [the record](batch13.md).* One call, with the statuses and the rules of
 [batch 11](#batch-11-the-exponential-the-logarithm-composition-and-action).
 
 A hinge turns about an axis, and the angle a solver wants of it is one that reaches `3π`
@@ -425,6 +425,10 @@ axis.
   angle that is continuous as the hinge turns, through any number of turns. Where the
   angle held is exactly a half turn from two candidates, either may be written.
 
+- **Past `2^52` turns an angle held is not an angle.** Doubles are then more than a turn
+  apart, and the answer is the angle held to its last place or two. The promise below says
+  so in its second part.
+
 `reports` is one number a rotation:
 
 | | | |
@@ -433,7 +437,12 @@ axis.
 | 3 | `rotation-no-rotation` | Every number of the quaternion is zero. The two places are written as not numbers |
 | 5 | `rotation-no-twist` | `cos(σ / 2)` is no more than `2^-26`: the rotation turns the axis over, or as near it as leaves the twist's angle fewer than half its places. The two places are written as not numbers |
 | 6 | `rotation-no-axis` | Every number of the axis is zero. The two places are written as not numbers |
-| 1 | `rotation-not-held` | The angle nearest the one held is too large to hold, which needs an angle held near the top of the format |
+
+A quaternion of nothing is said before an axis of nothing. **`rotation-not-held` does not
+arise**: the angle written is the twist's own and whole turns of the angle held less it,
+which is within a part in `2^52` of the angle held and no more than the largest number
+there is. *As drafted*, the table had a row for it; no finite angle held reaches it, the
+largest number there is included, and a report that cannot be given is not promised.
 
 **Promised.** With `c = cos(σ / 2)` as written: `c` is within `2^-50` of exact, and the
 angle within `2^-49 / c`, and `2^-51` of itself besides. The first is the twist's own
@@ -441,7 +450,12 @@ conditioning, the angle of a vector `(w, p)` of length `c |q|` known to `2^-51 |
 each number; the second is the whole turns added, each the double nearest `2π`, and the
 rounding of the sum.
 
-### How it will be checked
+**How the angle is formed.** `(w, p)` and its negative are one line, and a half turn of
+the line's angle is a whole turn of the twist's, which the angle held decides anyway. So
+the angle is twice the arctangent of whichever of `p / w` and `w / p` is at most one, with
+a quarter turn where it is the second, and no quadrant is looked at.
+
+### How it is checked
 
 - **Exact references.** `p`, `c` and the twist's quaternion in rational intervals; the
   angle by the exponential, as the logarithm is: an angle is the twist's where its exact

@@ -3,7 +3,8 @@
   (:local-nicknames (#:arr #:coalton/lisparray) (#:rotation #:coalton-geometry/rotation))
   (:export #:exp-code #:log-code #:compose-code #:normalize-code #:rotate-code
            #:exp-loop #:log-loop #:compose-loop #:normalize-loop #:rotate-loop
-           #:jacobian-code #:inverse-code #:matrix-code #:jacobian-loop #:inverse-loop #:matrix-loop))
+           #:jacobian-code #:inverse-code #:matrix-code #:jacobian-loop #:inverse-loop #:matrix-loop
+           #:twist-code #:twist-loop))
 (cl:in-package #:coalton-geometry/tests/rotation-callers)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -122,4 +123,17 @@
     "count calls of matrix!. The calls that do not succeed are counted into tally[0]."
     (for () :repeat count
       (unless (== (rotation:matrix! quaternions out reports) rotation:RotationSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare twist-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
+  (define (twist-code quaternions axes held out reports)
+    "The status of twist! as a number."
+    (status-code (rotation:twist! quaternions axes held out reports)))
+
+  (declare twist-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix
+                       * arr:LispArray UFix * UFix -> Void))
+  (define (twist-loop quaternions axes held out reports tally count)
+    "count calls of twist!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (rotation:twist! quaternions axes held out reports) rotation:RotationSuccess)
         (arr:set! tally 0 (+ (arr:aref tally 0) 1))))))

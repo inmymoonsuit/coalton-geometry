@@ -7,7 +7,9 @@
            #:rotation-given #:rotation-not-held #:rotation-half-turn #:rotation-no-rotation #:rotation-ill-conditioned
            #:exp! #:log! #:compose! #:normalize! #:rotate!
            #:side-right #:side-left
-           #:jacobian! #:jacobian-inverse! #:matrix!))
+           #:jacobian! #:jacobian-inverse! #:matrix!
+           #:rotation-no-twist #:rotation-no-axis
+           #:twist!))
 (cl:in-package #:coalton-geometry/rotation)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -446,4 +448,87 @@
       (for ((k 0 (+ k 1))) :while (< k 9)
         (unless (finite? (arr:aref out (+ base k)))
           (blank! i 9 rotation-not-held out reports))))
+    RotationSuccess)
+
+  ;; ---- The angle of a rotation about an axis, followed ------------------------------------------
+
+  (declare rotation-no-twist UFix)
+  (define rotation-no-twist "From twist!: the rotation turns the axis over, or as near it as leaves the angle about the axis fewer than half its places. The two places are written as not numbers." 5)
+  (declare rotation-no-axis UFix)
+  (define rotation-no-axis "From twist!: every number of the axis is zero. The two places are written as not numbers." 6)
+
+  (declare whole-turn F64)
+  (define whole-turn "The double nearest a whole turn." #.(cl:* 2 cl:pi))
+  (declare twist-least F64)
+  (define twist-least "2^-26: at or below this, the share of a rotation that is about the axis is none to speak of." #.(cl:scale-float 1d0 -26))
+
+  (inline)
+  (declare angle-of (F64 * F64 -> F64))
+  (define (angle-of p w)
+    "An angle of the line of the vector (w, p) from the first axis, for two numbers not both zero: from the arctangent of whichever ratio is at most one, so that no quotient overflows. Which of the line's two directions the vector has is a half turn of this angle and a whole turn of the twist, which the angle held decides."
+    (if (>= (abs w) (abs p))
+        (atan (/ p w))
+        (- quarter-turn (atan (/ w p)))))
+
+  (inline)
+  (declare nearest-whole (F64 -> F64))
+  (define (nearest-whole x)
+    "The whole number nearest x, a half going to the even one. A number of 2^52 or more is whole already."
+    (let big = #.(cl:scale-float 1d0 52))
+    (cond ((>= (abs x) big) x)
+          ((>= x 0.0d0) (- (+ x big) big))
+          (True (+ (- x big) big))))
+
+  (declare one-twist! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64
+                       * arr:LispArray UFix -> Void))
+  (define (one-twist! quaternions axes held i out reports)
+    "The angle of the twist of the quaternion numbered i about its axis that is nearest the angle held, and the cosine of half the swing. The quaternion and the axis are each divided by their largest number, which is exact, so every number after is of ordinary size."
+    (let w0 = (arr:aref quaternions (* 4 i)))
+    (let x0 = (arr:aref quaternions (+ (* 4 i) 1)))
+    (let y0 = (arr:aref quaternions (+ (* 4 i) 2)))
+    (let z0 = (arr:aref quaternions (+ (* 4 i) 3)))
+    (let most = (max (abs w0) (largest3 x0 y0 z0)))
+    (when (zero? most)
+      (return (blank! i 2 rotation-no-rotation out reports)))
+    (let ax0 = (arr:aref axes (* 3 i)))
+    (let ay0 = (arr:aref axes (+ (* 3 i) 1)))
+    (let az0 = (arr:aref axes (+ (* 3 i) 2)))
+    (let reach = (largest3 ax0 ay0 az0))
+    (when (zero? reach)
+      (return (blank! i 2 rotation-no-axis out reports)))
+    (let w = (/ w0 most))
+    (let x = (/ x0 most))
+    (let y = (/ y0 most))
+    (let z = (/ z0 most))
+    (let ax = (/ ax0 reach))
+    (let ay = (/ ay0 reach))
+    (let az = (/ az0 reach))
+    (let long = (root-of-squares3 ax ay az))
+    ;; p, the part of the vector part along the unit axis; and c, the length of (w, p) over the quaternion's.
+    (let p = (/ (+ (+ (* x ax) (* y ay)) (* z az)) long))
+    (let c = (/ (sqrt (+ (* w w) (* p p))) (sqrt (+ (* w w) (+ (+ (* x x) (* y y)) (* z z))))))
+    (unless (> c twist-least)
+      (return (blank! i 2 rotation-no-twist out reports)))
+    ;; An angle of the twist, and then the whole turns that bring it nearest the angle held.
+    (let angle = (* 2.0d0 (angle-of p w)))
+    ;; The sum is a number whatever the angle held: the turns are that angle less one below a turn, over a turn and
+    ;; times it again, which is within a part in 2^52 of it and rounds to no more than the largest number there is.
+    (arr:set! out (* 2 i) (+ angle (* whole-turn (nearest-whole (/ (- (arr:aref held i) angle) whole-turn)))))
+    (arr:set! out (+ (* 2 i) 1) c)
+    (arr:set! reports i rotation-given))
+
+  (declare twist! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix
+                   -> RotationStatus))
+  (define (twist! quaternions axes held out reports)
+    "For each quaternion, an axis of three doubles and an angle held before: into out, two doubles, the angle of the part of the rotation that is about the axis, which of its values a whole number of turns apart is nearest the angle held, and the cosine of half the angle by which the rest of the rotation turns the axis; and into reports whether they are given. Neither the quaternion nor the axis need be of length one. Any status but RotationSuccess writes nothing. See docs/rotation.md."
+    (let count = (arr:length held))
+    (unless (and (== (arr:length quaternions) (* 4 count))
+                 (== (arr:length axes) (* 3 count))
+                 (== (arr:length out) (* 2 count))
+                 (== (arr:length reports) count))
+      (return RotationBadSize))
+    (unless (and (all-finite? quaternions) (and (all-finite? axes) (all-finite? held)))
+      (return RotationNonFinite))
+    (for ((i 0 (+ i 1))) :while (< i count)
+      (one-twist! quaternions axes held i out reports))
     RotationSuccess))

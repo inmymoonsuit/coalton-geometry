@@ -15,6 +15,7 @@
     run-spline-end-tests
     run-rotation-tests
     run-rotation-jacobian-tests
+    run-rotation-twist-tests
     run-aliasing-tests
     run-scale-sweep-tests
     run-package-tests)

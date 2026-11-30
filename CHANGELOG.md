@@ -2,6 +2,14 @@
 
 Changes a caller can meet.
 
+## 0.13.0 — 2026-11-30
+
+New call in `coalton-geometry/rotation`: `twist!`, the angle of the part of a rotation
+that is about a given axis, followed across whole turns from an angle held before, with
+the cosine of half the angle by which the rest of the rotation turns the axis. New reports
+`rotation-no-twist` and `rotation-no-axis`. [The contract](docs/rotation.md#batch-13-an-angle-followed-about-an-axis)
+and [batch 13's record](docs/batch13.md) have the rest. Nothing that was there changed.
+
 ## 0.12.1 — 2026-11-30
 
 The Jacobians, after their review. [The review](docs/review12.md) is kept as written, and

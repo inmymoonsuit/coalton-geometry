@@ -311,6 +311,27 @@ scale to POWER, and those at OTHER-PLACES."
          (unless (every #'zerop reports)
            (error "matrix! gave none: reports ~S" reports))
          (list (sweep-out "off the diagonal" (sweep-columns matrix 9 '(1 2 3 5 6 7)) 2)))))
+   ;; A quaternion and an axis are directions: the twist about the axis is the same at every scale of either.
+   (sweep-entry "the twist about an axis, the quaternion scaled"
+       (rotation:twist!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let ((out (make-array 4 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9)))
+         (sweep-need (rotation:twist! (sweep-array (doubles 0.5d0 -0.25d0 1d0 0.75d0 -0.75d0 0.25d0 0.5d0 0.25d0) k)
+                                      (doubles 1d0 2d0 2d0 0d0 -3d0 4d0) (doubles 0.25d0 40d0) out reports)
+                     rotation:RotationSuccess)
+         (unless (every #'zerop reports)
+           (error "twist! gave none: reports ~S" reports))
+         (list (sweep-out "the angles and the cosines" out 0)))))
+   (sweep-entry "the twist about an axis, the axis scaled"
+       (rotation:twist!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let ((out (make-array 4 :element-type 'double-float :initial-element 0d0)) (reports (indices 9 9)))
+         (sweep-need (rotation:twist! (doubles 0.5d0 -0.25d0 1d0 0.75d0 -0.75d0 0.25d0 0.5d0 0.25d0)
+                                      (sweep-array (doubles 0.25d0 0.5d0 0.5d0 0d0 -0.75d0 1d0) k) (doubles 0.25d0 40d0) out reports)
+                     rotation:RotationSuccess)
+         (unless (every #'zerop reports)
+           (error "twist! gave none: reports ~S" reports))
+         (list (sweep-out "the angles and the cosines" out 0)))))
    ;; An angle has no scale: the exponential of twice a vector is another rotation. What holds of it at every
    ;; scale is that it is a quaternion of length one with a scalar part not below zero.
    (sweep-entry "the exponential of a vector of any size is of length one"

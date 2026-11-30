@@ -216,6 +216,13 @@ expected of each pair that can be one array. An entry of (key :exempt reason) ha
                           (indices 9)))
          (lambda (a) (rc:matrix-code (first a) (second a) (third a)))
          '())
+   ;; A quaternion is four numbers, an axis three, an angle held one and an answer two: no two of the arrays of
+   ;; doubles are of one length.
+   (list "coalton-geometry/rotation:twist!"
+         (lambda () (list (doubles 0.5d0 0.5d0 -0.5d0 0.5d0) (doubles 1d0 2d0 2d0) (doubles 0.25d0)
+                          (make-array 2 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (rc:twist-code (first a) (second a) (third a) (fourth a) (fifth a)))
+         '())
    ;; Both ends of a cubic of seventeen control points: thirty-four numbers of the ends, and thirty-four of the
    ;; control points; two ends asked for, and two reports.
    (list "coalton-geometry/spline/curve:end-shape!"
