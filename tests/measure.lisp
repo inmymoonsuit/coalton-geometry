@@ -39,9 +39,14 @@
 
 (defun exact-dot (a b) (reduce #'+ (mapcar #'* a b)))
 
-(defun too-large-p (&rest numbers)
-  "Whether a number among these exact ones is as large as leaves no room: within a factor of four of the top."
-  (some (lambda (x) (>= (abs (if (consp x) (iv-most x) x)) (expt 2 1022))) numbers))
+(defun past-the-top-p (&rest numbers)
+  "Whether a number among these exact ones is past the top of the format, as the arithmetic rounds it: within a part
+in 2^50 of the largest number there is, or beyond."
+  (some (lambda (x) (>= (abs (if (consp x) (iv-most x) x)) (* (expt 2 1024) (- 1 (expt 2 -50))))) numbers))
+
+(defun half-a-place (written)
+  "Half the last place of a double as written, or more: what one rounding of it may cost."
+  (* (expt 2 -53) (abs (rational written))))
 
 (defun measure-run (call width inputs count)
   (let ((out (basis-sentinel (* width count))) (reports (rotation-reports count)))
@@ -70,7 +75,7 @@ give it; each number of the unit vector within 2^-51."
              (let* ((exact (mapcar #'rational difference)) (long (iv-length exact)))
                (cond
                  ((= report measure:measure-not-held)
-                  (assert (too-large-p long) () "~A, ~D: not held, and the distance is ~E." label i (float (cdr long) 1d0))
+                  (assert (past-the-top-p long) () "~A, ~D: not held, and the distance is ~E." label i (float (cdr long) 1d0))
                   (assert (measure-nans-p out base 0 4))
                   (incf (measure-record-not-held record)))
                  (t
@@ -113,12 +118,12 @@ within 2^-50 of the offset's length over the distance."
                (multiple-value-bind (foot across) (exact-foot-on-line offset point direction)
                  (let ((distance (iv-length across)))
                    (flet ((hold-foot ()
-                            (loop :for f :in foot :for p :in point :for j :from 1
+                            (loop :for f :in foot :for j :from 1
                                   :do (measure-hold label i "point-line, foot" (aref out (+ base j)) f
-                                                    (+ *half-least* slack (* (expt 2 -52) (max (abs f) (abs p)))) record))))
+                                                    (+ *half-least* slack (half-a-place (aref out (+ base j)))) record))))
                      (cond
                        ((= report measure:measure-not-held)
-                        (assert (apply #'too-large-p reach foot) () "~A, ~D: not held, and nothing of it is large." label i)
+                        (assert (apply #'past-the-top-p distance foot) () "~A, ~D: not held, and every number of the answer can be." label i)
                         (assert (measure-nans-p out base 0 7))
                         (incf (measure-record-not-held record)))
                        ((= report measure:measure-no-gradient)
@@ -169,16 +174,16 @@ number; each number of the unit normal within 2^-51."
                     (foot (mapcar (lambda (x n) (- x (* step n))) point normal)))
                (cond
                  ((= report measure:measure-not-held)
-                  (assert (apply #'too-large-p reach foot) () "~A, ~D: not held, and nothing of it is large." label i)
+                  (assert (apply #'past-the-top-p signed foot) () "~A, ~D: not held, and every number of the answer can be." label i)
                   (assert (measure-nans-p out base 0 7))
                   (incf (measure-record-not-held record)))
                  (t
                   (assert (= report measure:measure-given) () "~A, ~D: report ~D." label i report)
                   (incf (measure-record-answers record))
                   (measure-hold label i "point-plane, signed distance" (aref out base) signed (+ *half-least* slack) record)
-                  (loop :for f :in foot :for x :in point :for j :from 1
+                  (loop :for f :in foot :for j :from 1
                         :do (measure-hold label i "point-plane, foot" (aref out (+ base j)) f
-                                          (+ *half-least* slack (* (expt 2 -52) (max (abs f) (abs x)))) record))
+                                          (+ *half-least* slack (half-a-place (aref out (+ base j)))) record))
                   (loop :for n :in normal :for j :from 4
                         :do (measure-hold label i "point-plane, unit normal" (aref out (+ base j)) (iv/ (iv n) long) (expt 2 -51) record)))))))))
       (values out reports))))
@@ -209,10 +214,10 @@ second line and its distance from it, as point-line! promises them."
                     (reach (iv-length w)) (n (exact-cross v1 v2)) (nn (exact-dot n n))
                     (sine (iv/ (iv-sqrt (iv nn)) (iv* (iv-length v1) (iv-length v2))))
                     (tolerance (rational parallel)))
-               (flet ((hold-point (kind from exact own bound)
-                        (loop :for c :in exact :for p :in own :for j :from from
+               (flet ((hold-point (kind from exact bound)
+                        (loop :for c :in exact :for j :from from
                               :do (measure-hold label i kind (aref out (+ base j)) c
-                                                (+ *half-least* bound (* (expt 2 -52) (max (abs c) (abs p)))) record))))
+                                                (+ *half-least* bound (half-a-place (aref out (+ base j)))) record))))
                  (cond
                    ((= report measure:measure-parallel)
                     (assert (<= (car sine) (+ tolerance (expt 2 -50))) ()
@@ -224,16 +229,19 @@ second line and its distance from it, as point-line! promises them."
                     (multiple-value-bind (foot across) (exact-foot-on-line (mapcar #'- w) p2r v2)
                       (let ((slack (* (expt 2 -50) (cdr reach))))
                         (measure-hold label i "line-line, parallel distance" (aref out base) (iv-length across) (+ *half-least* slack) record)
-                        (hold-point "line-line, parallel foot" 4 foot p2r slack))))
+                        (hold-point "line-line, parallel foot" 4 foot slack))))
                    ((= report measure:measure-not-held)
-                    ;; Something of the answer is too large: a point of it, or what is between the lines' points.
-                    (assert (or (too-large-p reach)
+                    ;; A number of the answer is past the top of the format: of the answer for lines taken as
+                    ;; parallel, or of the answer for lines that are not; or the lines are so near parallel that the
+                    ;; promise itself is wider than the format, which a sine below 2^-1023 makes it.
+                    (assert (or (multiple-value-bind (foot across) (exact-foot-on-line (mapcar #'- w) p2r v2)
+                                  (apply #'past-the-top-p (iv-length across) foot))
                                 (and (plusp nn)
-                                     (apply #'too-large-p
-                                            (append (mapcar (lambda (p v) (+ p (* (/ (exact-dot (exact-cross w v2) n) nn) v))) p1r v1)
-                                                    (mapcar (lambda (p v) (+ p (* (/ (exact-dot (exact-cross w v1) n) nn) v))) p2r v2)
-                                                    (list (/ (cdr reach) (max (car sine) (expt 2 -1074))))))))
-                            () "~A, ~D: not held, and nothing of it is large." label i)
+                                     (or (>= (/ (cdr reach) (* (car sine) (car sine))) (expt 2 960))
+                                         (apply #'past-the-top-p (iv/ (iv (abs (exact-dot w n))) (iv-sqrt (iv nn)))
+                                                (append (mapcar (lambda (p v) (+ p (* (/ (exact-dot (exact-cross w v2) n) nn) v))) p1r v1)
+                                                        (mapcar (lambda (p v) (+ p (* (/ (exact-dot (exact-cross w v1) n) nn) v))) p2r v2))))))
+                            () "~A, ~D: not held, and every number of the answer can be." label i)
                     (assert (measure-nans-p out base 0 8))
                     (incf (measure-record-not-held record)))
                    (t
@@ -243,15 +251,17 @@ second line and its distance from it, as point-line! promises them."
                     (assert (plusp nn) () "~A, ~D: given, and the lines are parallel exactly." label i)
                     (incf (measure-record-answers record))
                     (measure-hold label i "line-line, sine" (aref out (+ base 7)) sine (expt 2 -50) record)
-                    (let* ((over-sine (/ (cdr reach) (car sine)))
+                    ;; The bounds are in the sine as written, which is all a caller has of it.
+                    (let* ((written (rational (aref out (+ base 7))))
+                           (over-sine (/ (cdr reach) written))
                            (distance (iv/ (iv (abs (exact-dot w n))) (iv-sqrt (iv nn))))
                            (t1 (/ (exact-dot (exact-cross w v2) n) nn)) (t2 (/ (exact-dot (exact-cross w v1) n) nn)))
                       (measure-hold label i "line-line, distance" (aref out base) distance
                                     (+ *half-least* (* (expt 2 -49) over-sine)) record)
-                      (hold-point "line-line, nearest point" 1 (mapcar (lambda (p v) (+ p (* t1 v))) p1r v1) p1r
-                                  (* (expt 2 -48) (/ over-sine (car sine))))
-                      (hold-point "line-line, nearest point" 4 (mapcar (lambda (p v) (+ p (* t2 v))) p2r v2) p2r
-                                  (* (expt 2 -48) (/ over-sine (car sine)))))))))))))
+                      (hold-point "line-line, nearest point" 1 (mapcar (lambda (p v) (+ p (* t1 v))) p1r v1)
+                                  (* (expt 2 -48) (/ over-sine written)))
+                      (hold-point "line-line, nearest point" 4 (mapcar (lambda (p v) (+ p (* t2 v))) p2r v2)
+                                  (* (expt 2 -48) (/ over-sine written))))))))))))
       (values out reports))))
 
 ;;; ---- Cases as lists ------------------------------------------------------------------------------
@@ -307,6 +317,28 @@ second line and its distance from it, as point-line! promises them."
       (assert (equalp (subseq out 35 42) (doubles 5d0 0d0 0d0 12d0 0.6d0 0.8d0 0d0)) () "A foot above the line's point: ~S." (subseq out 35 42))
       (assert (and (= u (aref out 42)) (= 1d0 (aref out 47))) () "One of the smallest numbers from a line: ~S." (subseq out 42 49))
       (assert (and (= 1d0 (aref out 84)) (= 1d16 (aref out 85))) () "Far along a line and one off it: ~S." (subseq out 84 91)))
+    ;; A foot on the far side of nothing from the line's own point, each near the top of the format: the offset
+    ;; between them is past it, and the foot and the distance are not. And a point among the smallest numbers
+    ;; whose distance from its line is below half of one: written as nothing, and given, with its unit vector.
+    (let ((high (* 1.5d0 (expt 2d0 1022))) (low (- (expt 2d0 1023))))
+      (multiple-value-bind (out reports)
+          (point-line-cases "a foot across nothing from the line's point" record
+                            (list (list high high 0) (list low low 0) (list 2 1 0))
+                            (list (list (* 4 u) u 0) (list 0 0 0) (list 3 1 0)))
+        (assert (equalp reports (indices 0 0)) () "A foot across nothing: reports ~S." reports)
+        (assert (and (= 0d0 (aref out 7)) (< 0.3d0 (aref out 11) 0.32d0) (< -0.95d0 (aref out 12) -0.94d0)) ()
+                "Below half the smallest number from a line: ~S." (subseq out 7 14)))
+      (multiple-value-bind (out reports)
+          (line-line-cases "nearest points across nothing from the lines' points" record 0d0
+                           (list (list low 0 0) (list 1 0 0) (list high low 0) (list 1 1 0))
+                           (list (list high high 0) (list 2 1 0) (list low low 0) (list 2 1 0))
+                           ;; A rounding from parallel among the smallest numbers: the way along the line is past
+                           ;; the top of the format, and the promise is wider than it.
+                           (list (list 0 0 0) (list 1 u 0) (list 0 (* 4 u) 0) (list 1 0 0))
+                           ;; One point for both lines, with zeros of either sign: the points written are it.
+                           '((0 -0d0 0) (1 2 2) (0 -0d0 -0d0) (2 4 4)))
+        (assert (equalp reports (indices 0 4 1 4)) () "Nearest points across nothing: reports ~S." reports)
+        (assert (same-bits-p (subseq out 28 31) (doubles 0d0 -0d0 -0d0)) () "The second line's own point: ~S." (subseq out 28 31))))
     ;; From a point to a plane.
     (multiple-value-bind (out reports)
         (point-plane-cases "a point and a plane" record

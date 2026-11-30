@@ -13,7 +13,7 @@
 ;;;
 ;;; A difference of two points is taken as the doubles give it. After that no product and no length is formed of
 ;;; numbers as they come: a vector is divided by its largest number first, so that what is squared is near one, and
-;;; its size is multiplied back at the end, once.
+;;; its size is multiplied back at the end, once, onto a product already formed.
 
 (coalton-toplevel
   (derive Eq)
@@ -32,7 +32,7 @@
   (declare measure-given UFix)
   (define measure-given "Every number is written." 0)
   (declare measure-not-held UFix)
-  (define measure-not-held "A number of the answer, or a difference of two points it is made from, is too large to hold. Every place is written as not a number." 1)
+  (define measure-not-held "A number of the answer, as the arithmetic rounds it, or a difference of two points it is made from, is too large to hold. Every place is written as not a number." 1)
   (declare measure-no-direction UFix)
   (define measure-no-direction "A direction given is three zeros. Every place is written as not a number." 2)
   (declare measure-no-gradient UFix)
@@ -72,6 +72,15 @@
   (declare all-finite3? (F64 * F64 * F64 -> Boolean))
   (define (all-finite3? x y z)
     (and (finite? x) (and (finite? y) (finite? z))))
+
+  (inline)
+  (declare from-point (F64 * F64 * F64 -> F64))
+  (define (from-point p most part)
+    "The number p of a line's point and most times part more: a number of a point of the line, most being the size an offset was measured at and part what is to be gone along the line in units of it. Where the sum of the two is past the top of the format it is taken again in two halves: a point on the far side of nothing from the line's own is farther from it than any number, and is a number all the same. Where most is nothing the point is the line's own, bit for bit."
+    (let whole = (+ p (* most part)))
+    (cond ((zero? most) p)
+          ((finite? whole) whole)
+          (True (+ (+ p (* (* 0.5d0 most) part)) (* (* 0.5d0 most) part)))))
 
   ;; ---- Between two points -----------------------------------------------------------------------
 
@@ -161,9 +170,9 @@
     (let cy = (- qy (* more uy)))
     (let cz = (- qz (* more uz)))
     (let step = (+ t more))
-    (let fx = (+ px (* most (* ux step))))
-    (let fy = (+ py (* most (* uy step))))
-    (let fz = (+ pz (* most (* uz step))))
+    (let fx = (from-point px most (* ux step)))
+    (let fy = (from-point py most (* uy step)))
+    (let fz = (from-point pz most (* uz step)))
     (let across = (largest3 cx cy cz))
     (unless (all-finite3? fx fy fz)
       (return (blank! i 7 measure-not-held out reports)))
@@ -332,9 +341,9 @@
       (let cy = (- qy (* more u2y)))
       (let cz = (- qz (* more u2z)))
       (let step = (+ t more))
-      (let fx = (+ p2x (* most (* u2x step))))
-      (let fy = (+ p2y (* most (* u2y step))))
-      (let fz = (+ p2z (* most (* u2z step))))
+      (let fx = (from-point p2x most (* u2x step)))
+      (let fy = (from-point p2y most (* u2y step)))
+      (let fz = (from-point p2z most (* u2z step)))
       (let off = (largest3 cx cy cz))
       (let long = (if (zero? off) 0.0d0 (root-of-squares3 (/ cx off) (/ cy off) (/ cz off))))
       (let distance = (* most (* off long)))
@@ -356,12 +365,12 @@
     ;; (w x u2) . n and (w x u1) . n, each over k.
     (let t1 = (/ (dot3 (- (* wy u2z) (* wz u2y)) (- (* wz u2x) (* wx u2z)) (- (* wx u2y) (* wy u2x)) nx ny nz) k))
     (let t2 = (/ (dot3 (- (* wy u1z) (* wz u1y)) (- (* wz u1x) (* wx u1z)) (- (* wx u1y) (* wy u1x)) nx ny nz) k))
-    (let c1x = (+ p1x (* most (* u1x t1))))
-    (let c1y = (+ p1y (* most (* u1y t1))))
-    (let c1z = (+ p1z (* most (* u1z t1))))
-    (let c2x = (+ p2x (* most (* u2x t2))))
-    (let c2y = (+ p2y (* most (* u2y t2))))
-    (let c2z = (+ p2z (* most (* u2z t2))))
+    (let c1x = (from-point p1x most (* u1x t1)))
+    (let c1y = (from-point p1y most (* u1y t1)))
+    (let c1z = (from-point p1z most (* u1z t1)))
+    (let c2x = (from-point p2x most (* u2x t2)))
+    (let c2y = (from-point p2y most (* u2y t2)))
+    (let c2z = (from-point p2z most (* u2z t2)))
     (unless (and (finite? distance) (and (all-finite3? c1x c1y c1z) (all-finite3? c2x c2y c2z)))
       (return (blank! i 8 measure-not-held out reports)))
     (arr:set! out base distance)

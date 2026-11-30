@@ -2,6 +2,20 @@
 
 Changes a caller can meet.
 
+## 0.14.1 — 2026-11-30
+
+The distances, after their review. [The review](docs/review14.md) is kept as written, and
+[the answers](docs/batch14a.md) say what each finding changed.
+
+- **`point-line!` and `line-line!` write a foot or a nearest point wherever it is a
+  number.** 0.14.0 reported it as not held where it lay across nothing from the line's own
+  point and what was between them was past the top of the format.
+- **`line-line!` writes the second line's own point bit for bit** where both lines are
+  given by one point, a zero's sign included.
+- The contract's bounds on feet and nearest points are in a rounding of the number
+  itself, and those of `line-line!` in the sine as written. No number written changed for
+  that.
+
 ## 0.14.0 — 2026-11-30
 
 A new package, `coalton-geometry/measure`, with the distances of space: `distance!`
