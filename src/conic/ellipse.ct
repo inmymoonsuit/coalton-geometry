@@ -753,7 +753,11 @@
          (let lam = (* (- (- gain (* kappa h)) (* (* 0.5d0 m3) (* h h))) kept-down))
          (cond
            ((or (== next at) (not (> lam 0.0d0)) (not (finite? next)))
-            (write-held! store i held-unresolved at 0.0d0 out reports)
+            ;; No step can be taken. Toward a fold with no foot before it the slope falls away, each step is half
+            ;; of what is left to the fold, and the steps come to less than the doubles are apart while the slope
+            ;; is still beyond its error. The fold is then within reach of here, and is enclosed as it is where
+            ;; the slope is not shown at all: by the slope and its own rate of change, or it is unresolved.
+            (fold-end! store i at False out reports)
             (arr:set! state s-done 1))
            (True
             (evaluate! store next)

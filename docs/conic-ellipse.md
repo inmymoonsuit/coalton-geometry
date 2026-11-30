@@ -313,6 +313,17 @@ Where
 `ρ` and so passes through zero within `ρ` of the angle; and otherwise the point is
 unresolved. `E'` and `E''` are computed to within `e0` and `4 e0`.
 
+**Where no step can be taken, the same fold is asked for.** Toward a fold with no foot
+before it the slope falls away in proportion to what is left of the way, `r` is that
+distance and the step is half of it: the walk closes on the fold by halves, and the steps
+come to less than doubles are apart while `w E'` is still a little above `e0`. The
+enclosure above does not need `w E'` to have fallen to `e0`. It needs `q` above zero and
+`M3 ρ ≤ q`, with `ρ` formed from the slope where the walk stands; so it is asked there,
+and the answer is `held-locus-end` with that `ρ`, or unresolved where it cannot be shown,
+as beside a cusp. *As built first*, a step that could not be taken was unresolved with no
+fold asked for, and every stretch walked to its fold from a distance ended so, whatever
+the work allowed: [the second fix batch](fixes2.md) has the case the first consumer met.
+
 **At an angle given within the slope's error of a fold**, the sign of the slope there cannot
 be told, and so neither can whether the angle is on a stretch at all. The call answers the
 fold it can enclose: `held-locus-end`, at the angle given, with the bound that holds the

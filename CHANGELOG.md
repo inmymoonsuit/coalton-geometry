@@ -2,6 +2,16 @@
 
 Changes a caller can meet.
 
+## 0.15.2 — 2026-11-30
+
+- **`held-foot!` finds the fold a stretch ends at when it is walked to from a distance.**
+  0.15.1 and every version from 0.6.0 answered `held-unresolved` there, whatever the work
+  allowed: the walk closes on a fold by halves and its steps came to less than doubles
+  are apart before the slope was within its error, and a step that could not be taken was
+  unresolved with no fold asked for. The answer is now `held-locus-end` at the fold, with
+  the bound of its enclosure. Answers that were feet, ends or refusals beside a cusp are as
+  they were. [The second fix batch](docs/fixes2.md) has the rest.
+
 ## 0.15.1 — 2026-11-30
 
 The angles, after their review. [The review](docs/review15.md) is kept as written, and

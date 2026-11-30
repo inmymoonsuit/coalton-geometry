@@ -143,6 +143,51 @@ enclosure, and on the side with no feet none can be."
     (assert (and (plusp others) (> (+ feet others) 800)) () "Beside a fold: ~D feet and ~D other answers." feet others)
     (list feet others)))
 
+(defun held-clean-fold-tests (record)
+  "Past a fold that is not beside a cusp. A point a clear way to the side of the evolute with no feet there has, on
+the stretch that ends at the fold, no foot to be walked to: the equation does not reach nothing, and its slope falls
+away to nothing at the fold. The walk toward where a foot would be closes half of what is left to the fold at each
+step, and the fold is where it stops: the end of the stretch, written with its bound. It is not unresolved, with any
+work allowed, since the slope's own rate of change is far from nothing there and encloses it."
+  ;; The case that was met, as its numbers were given: an ellipse off the axes, a point past its evolute, and a search
+  ;; for a least foot from the far side of the fold.
+  (let ((conic (doubles 1.5d0 -0.75d0 2.25d0 3.5d0 (cos -1.1d0) (sin -1.1d0)))
+        (point (doubles 3.0564405665255863d0 -0.2944433894964167d0)))
+    (dolist (from '(2.469619822332643d0 2.2d0 2d0))
+      (multiple-value-bind (out reports)
+          (held-check "past a fold, the case that was met" conic point (doubles from) (indices ellipse:kind-least) record
+                      :search (ellipse:make-feet-search 52 2200))
+        (assert (= (aref reports 0) ellipse:held-locus-end) () "Past a fold, from ~S: report ~D." from (aref reports 0))
+        (assert (and (< (abs (- (aref out 0) 1.9881409209671244d0)) 1d-9) (< 0d0 (aref out 1) 1d-12)) ()
+                "Past a fold, from ~S: an end at ~S within ~S." from (aref out 0) (aref out 1)))))
+  ;; A family: points to either side of the evolute, a clear way and a little way, at parameters away from its
+  ;; cusps; asked for each kind from angles to either side of the fold's. Every answer is a foot or an end, each held
+  ;; to the exact equation by held-check; none is unresolved; and ends away from the angle given are among them.
+  (let ((feet 0) (ends 0) (walked 0) (unresolved '()))
+    (dolist (shape '((5d0 2d0) (2d0 3.5d0) (2.25d0 3.5d0)))
+      (destructuring-bind (a b) shape
+        (dolist (parameter '(0.35d0 0.7d0 1.15d0 -0.8d0 2d0 2.7d0 -2.4d0))
+          (let* ((conic (doubles 0.5d0 -1d0 a b (cos 0.4d0) (sin 0.4d0))) (difference (- (* a a) (* b b)))
+                 (ex (* (/ difference a) (expt (cos parameter) 3))) (ey (* (/ difference b) -1 (expt (sin parameter) 3)))
+                 (tx (* -1 a (sin parameter))) (ty (* b (cos parameter))) (size (sqrt (+ (* tx tx) (* ty ty)))))
+            (dolist (margin '(0.3d0 -0.3d0 0.05d0 -0.05d0 1d-3 -1d-3))
+              ;; The point in the ellipse's own frame, then turned and moved with it.
+              (let* ((u (+ ex (* margin (/ tx size)))) (v (+ ey (* margin (/ ty size))))
+                     (point (doubles (+ 0.5d0 (- (* (cos 0.4d0) u) (* (sin 0.4d0) v))) (+ -1d0 (+ (* (sin 0.4d0) u) (* (cos 0.4d0) v))))))
+                (dolist (aside '(0.15d0 -0.15d0 0.4d0 -0.4d0))
+                  (dolist (kind (list ellipse:kind-least ellipse:kind-greatest))
+                    (multiple-value-bind (out reports)
+                        (held-check "past a fold" conic point (doubles (+ parameter aside)) (indices kind) record
+                                    :search (ellipse:make-feet-search 52 2200))
+                      (cond ((= (aref reports 0) ellipse:held-foot) (incf feet))
+                            ((= (aref reports 0) ellipse:held-locus-end)
+                             (incf ends)
+                             (when (plusp (aref out 1)) (incf walked)))
+                            (t (push (list a b parameter margin aside kind) unresolved))))))))))))
+    (assert (null unresolved) () "Past a clean fold, ~D answers are unresolved; the first: ~S." (length unresolved) (first (last unresolved)))
+    (assert (and (> feet 100) (> walked 100)) () "Past a clean fold: ~D feet, ~D ends, ~D of them walked to." feet ends walked)
+    (format t "CONIC-ELLIPSE-HELD-FOLDS-PASS feet=~D ends=~D of-which-walked-to=~D unresolved=0~%" feet ends walked)))
+
 (defun held-known-tests (record)
   (held-cusp-tests record)
   (held-fold-tests record)
@@ -476,6 +521,7 @@ the angle."
 (defun run-held-foot-tests ()
   (let ((record (make-held-record)))
     (held-known-tests record)
+    (held-clean-fold-tests record)
     (held-refusal-tests)
     (let ((ellipses (held-family record)))
       (assert (and (plusp (held-record-feet record)) (plusp (held-record-ends record))
