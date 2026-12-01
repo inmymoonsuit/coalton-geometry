@@ -43,7 +43,7 @@
   (declare surface-at-apex UFix)
   (define surface-at-apex "From point-cone!: the nearest point is the apex, where the cone has no normal. The distance and the apex are written, and the direction is written as not numbers." 5)
   (declare surface-on-curve UFix)
-  (define surface-on-curve "From point-circle!: the point is on the circle. The distance, which is nothing, and the point are written, and the direction, of which there is none, is written as not numbers." 6)
+  (define surface-on-curve "From point-circle!: the point is on the circle. The distance, which is nothing, and the nearest point of the circle, which is the point given to the rounding of its own numbers, are written, and the direction, of which there is none, is written as not numbers." 6)
 
   (declare all-finite? (arr:LispArray F64 -> Boolean))
   (define (all-finite? values)
@@ -79,13 +79,13 @@
     (and (finite? x) (and (finite? y) (finite? z))))
 
   (inline)
-  (declare sum3 (F64 * F64 * F64 -> F64))
-  (define (sum3 p a b)
-    "p and a and b more: a and b are added first, so that one rounding and not two is of the size of p. Where a sum on the way is past the top of the format the three are added as their halves, and the sum is twice that: two of them may be past the top together where all three are not."
-    (let whole = (+ p (+ a b)))
+  (declare sum-along (F64 * F64 * F64 * F64 -> F64))
+  (define (sum-along p most part b)
+    "p, and most times part, and b more: a number of a nearest point, most being the size an offset was measured at and part what is to be gone in units of it. The two after p are added first, so that one rounding and not two is of the size of p. Where the product or a sum on the way is past the top of the format, the three are formed as their halves and the sum is twice that: the product may be past the top by itself, or two of the three together, where the point is not."
+    (let whole = (+ p (+ (* most part) b)))
     (if (finite? whole)
         whole
-        (* 2.0d0 (+ (* 0.5d0 p) (+ (* 0.5d0 a) (* 0.5d0 b))))))
+        (* 2.0d0 (+ (* 0.5d0 p) (+ (* (* 0.5d0 most) part) (* 0.5d0 b))))))
 
   (inline)
   (declare less (F64 * F64 * F64 -> F64))
@@ -235,9 +235,9 @@
     (let ey = (/ hy kept))
     (let ez = (/ hz kept))
     (write7! i (less most (* across long) radius)
-             (sum3 px (* most (* ux step)) (* radius ex))
-             (sum3 py (* most (* uy step)) (* radius ey))
-             (sum3 pz (* most (* uz step)) (* radius ez))
+             (sum-along px most (* ux step) (* radius ex))
+             (sum-along py most (* uy step) (* radius ey))
+             (sum-along pz most (* uz step) (* radius ez))
              ex ey ez out reports))
 
   (declare point-cylinder! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> SurfaceStatus))
@@ -259,7 +259,7 @@
 
   (declare one-point-cone! (arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
   (define (one-point-cone! points cones i out reports)
-    "The signed distance from the cone numbered i to its point, the point of the cone nearest it, and the unit normal there. In the half plane of the axis and the point, with h along the axis and r across it, the cone is the ray from the apex along (c, s), the cosine and sine of its half angle: the point is tau = c h + s r along that ray and c r - s h off it, outside being above zero. Where tau is not above zero the apex is nearest."
+    "The signed distance from the cone numbered i to its point, the point of the cone nearest it, and the unit normal there. In the half plane of the axis and the point, with h along the axis and r across it, the cone is the ray from the apex along (c, s), the cosine and sine of its half angle: the point is tau = c h + s r along that ray and c r - s h off it, outside being above zero. Where tau is not above zero the apex is nearest; and on the axis, where the point is not above the apex."
     (let vx = (arr:aref cones (+ (* 8 i) 3)))
     (let vy = (arr:aref cones (+ (* 8 i) 4)))
     (let vz = (arr:aref cones (+ (* 8 i) 5)))
@@ -322,7 +322,10 @@
     (let on-axis = (< kept 0.5d0))
     (let r = (if on-axis 0.0d0 (* across long)))
     (let tau = (+ (* c h) (* s r)))
-    (unless (> tau 0.0d0)
+    ;; On the axis the point is ahead of the apex where it is above it, whatever the cosine: a cosine that is
+    ;; nothing beside its sine, once the pair is of length one, would say of every point of the axis that it is not.
+    (let ahead = (if on-axis (> h 0.0d0) (> tau 0.0d0)))
+    (unless ahead
       (return (write-point! i surface-at-apex (* most (root-of-squares3 sx sy sz)) px py pz out reports)))
     (when on-axis
       (return (write-distance! i surface-many-nearest (- 0.0d0 (* most (* s h))) out reports)))
@@ -330,9 +333,9 @@
     (let ey = (/ hy kept))
     (let ez = (/ hz kept))
     (write7! i (* most (- (* c r) (* s h)))
-             (+ px (* most (* tau (+ (* c ux) (* s ex)))))
-             (+ py (* most (* tau (+ (* c uy) (* s ey)))))
-             (+ pz (* most (* tau (+ (* c uz) (* s ez)))))
+             (sum-along px most (* tau (+ (* c ux) (* s ex))) 0.0d0)
+             (sum-along py most (* tau (+ (* c uy) (* s ey))) 0.0d0)
+             (sum-along pz most (* tau (+ (* c uz) (* s ez))) 0.0d0)
              (- (* c ex) (* s ux)) (- (* c ey) (* s uy)) (- (* c ez) (* s uz))
              out reports))
 

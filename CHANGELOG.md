@@ -2,6 +2,20 @@
 
 Changes a caller can meet.
 
+## 0.16.3 — 2026-11-30
+
+`surface`, after its review. [The review](docs/review16.md) is kept as written, and
+[the answers](docs/batch16a.md) say what each finding changed.
+
+- **`point-cone!` answers a point on the axis inside a cone whose cosine is nothing beside
+  its sine**, once the pair is of length one: many nearest, with the distance to the side.
+  0.16.2 reported it as at the apex, with a distance of the wrong sign.
+- **`point-cylinder!` and `point-cone!` write a nearest point that is a number where a
+  part of it is past the top of the format by itself.** 0.16.2 reported it as not held.
+- The contract says what is written under `surface-on-curve`, in what order the reports
+  are given, that the floating-point traps are to be off, and to what each of the
+  direction's relations to its axis is held.
+
 ## 0.16.2 — 2026-11-30
 
 - **`surface`, the third of its three passes: the module is built**, and waits for its

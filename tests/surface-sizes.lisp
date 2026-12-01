@@ -115,15 +115,18 @@ is in the circle's plane, to the roundings of its own numbers."
                           (assert (<= along (* 2 eps reach)) () "~A: at the apex, ~E along the side of an offset of ~E." label
                                   (float along 1d0) (float reach 1d0))
                           (assert (equal (doubles-of out 1 3) (subseq surface 0 3)) () "~A: the apex is written as ~S." label (doubles-of out 1 3))
-                          (surface-finish label kind out report record surface:surface-at-apex reach (+ (* 4 eps reach) least)
-                                          origin 0 nil nil))
+                          (surface-finish label kind out report record surface:surface-at-apex (if (> along 0) off reach)
+                                          (+ (* 4 eps reach) least) origin 0 nil nil))
                          ((= report surface:surface-many-nearest)
                           (assert (and near (> height 0)) () "~A: many nearest, ~E from the axis of an offset of ~E." label
                                   (float radial 1d0) (float reach 1d0))
                           (finish surface:surface-many-nearest off (+ (* 2 eps reach) least) nil nil nil nil))
+                         ;; Not held behind the apex: it is the distance from the apex that is to be past the top.
+                         ((and (= report surface:surface-not-held) (<= along 0))
+                          (surface-finish label kind out report record surface:surface-at-apex reach nil origin 0 nil nil))
                          (t
-                          (assert (>= along (* -2 eps reach)) () "~A: given, ~E behind the apex of an offset of ~E." label
-                                  (float along 1d0) (float reach 1d0))
+                          (assert (or (/= report surface:surface-given) (>= along (* -2 eps reach))) ()
+                                  "~A: given, behind the apex by ~E of its offset." label (float (/ along reach) 1d0))
                           (let ((turn (and turn (+ eps turn))))
                             (prog1 (finish surface:surface-given off (+ (* 4 eps reach) least)
                                            (mapcar (lambda (p u e) (+ p (* (max along 0) (+ (* c u) (* s e))))) origin unit outward)
@@ -236,6 +239,26 @@ of a hair and far larger than the offset; points a hair apart far from nothing; 
                        (mapcar (lambda (o d s) (+ o (* along d) (if m (* s (scale-float 1d0 (- m))) 0d0))) '(1d0 2d0 3d0) axis '(1d0 -0.5d0 0.25d0))
                        '(1d0 2d0 3d0) axis 0.75d0 '(0.6d0 0.8d0) record)
           (incf problems))))
+    ;; What the review of the module found. At the top of the format: a cylinder's nearest point whose part along
+    ;; the axis is past the top by itself, and a cone's whose part from the apex is, where the point is not. And a
+    ;; cone whose cosine or sine is nothing once its pair is of length one, on its axis and off it.
+    (let* ((top most-positive-double-float) (half (* 0.5d0 top)) (eighth (* 0.125d0 top)))
+      (surface-all "a part along an axis past the top" (list 0d0 (- half) (- top)) '(0d0 0d0 0d0) '(0d0 5d0 12d0) eighth '(3d0 1d0) record)
+      (surface-all "a part along an axis past the top, between two far points" (list half half half) (list (- half) (- half) (- half))
+                   '(1d0 0.1d0 0.1d0) half '(1d0 1d0) record)
+      (surface-all "a part from an apex past the top" (list half half 0d0) (list 0d0 (- half) 0d0) '(0d0 1d0 0d0) eighth '(4d0 1d0) record)
+      (surface-all "a part from an apex past the top, between two far points" (list half half 0d0) (list (- half) (- half) 0d0)
+                   '(1d0 0.9d0 0d0) eighth '(1d0 1d0) record)
+      (incf problems 4))
+    (dolist (pair (list '(1d-300 1d30) (list least-positive-double-float 2d0) (list least-positive-double-float 1d0)
+                        (list (* 3 least-positive-double-float) 4d0) '(1d-170 1d170) '(1d30 1d-300) '(1d170 1d-170)
+                        (list 1d0 least-positive-double-float)))
+      (dolist (case '(((0d0 0d0 2d0) (0d0 0d0 1d0)) ((1d-300 0d0 2d0) (0d0 0d0 1d0)) ((1d0 0d0 2d0) (0d0 0d0 1d0))
+                      ((0d0 0d0 -2d0) (0d0 0d0 1d0)) ((7d0 7d0 7d0) (1d0 1d0 1d0)) ((-7d0 -7d0 -7d0) (1d0 1d0 1d0))
+                      ((7d0 7d0 6d0) (1d0 1d0 1d0))))
+        (surface-check (format nil "a cone of pair ~S" pair) :cone #'sc:point-cone-code (first case)
+                       (append '(0d0 0d0 0d0) (second case) pair) record)
+        (incf problems)))
     ;; An offset among the smallest numbers under a radius of ordinary size: their ratio is past the top of the format.
     (dolist (radius '(1d0 3d0 1d-200))
       (surface-all "a hair from the middle of a surface" (surface-times '(1d0 0d0 2d0) -1074) '(0d0 0d0 0d0) '(0d0 0d0 3d0) radius
