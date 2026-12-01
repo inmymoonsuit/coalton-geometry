@@ -2,6 +2,15 @@
 
 Changes a caller can meet.
 
+## 0.16.0 — 2026-11-30
+
+- **A new package, `coalton-geometry/surface`, in the first of its three passes.**
+  `point-sphere!`, `point-cylinder!`, `point-cone!` and `point-circle!` write the signed
+  distance from a surface to a point, the nearest point of the surface and the unit normal
+  there. Every call is right in the general position at ordinary sizes. **Nothing else is
+  promised yet**: the places with no single answer are the second pass, and extreme sizes,
+  bounds and allocation the third. [The plan](docs/surface.md) says what each pass holds.
+
 ## 0.15.2 — 2026-11-30
 
 - **`held-foot!` finds the fold a stretch ends at when it is walked to from a distance.**

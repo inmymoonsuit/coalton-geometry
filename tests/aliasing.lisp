@@ -258,6 +258,29 @@ expected of each pair that can be one array. An entry of (key :exempt reason) ha
                           (make-array 2 :element-type 'double-float :initial-element 0d0) (indices 9)))
          (lambda (a) (mc:angle-about-code (first a) (second a) (third a) (fourth a) (fifth a) (sixth a)))
          '(((0 1) :same) ((0 2) :same) ((1 2) :same)))
+   ;; A point is three numbers, a sphere four, a cone eight and an answer seven: none of theirs is of one length.
+   (list "coalton-geometry/surface:point-sphere!"
+         (lambda () (list (doubles 1d0 2d0 3d0) (doubles 0d0 0d0 0d0 2d0) (make-array 7 :element-type 'double-float :initial-element 0d0)
+                          (indices 9)))
+         (lambda (a) (sc:point-sphere-code (first a) (second a) (third a) (fourth a)))
+         '())
+   (list "coalton-geometry/surface:point-cone!"
+         (lambda () (list (doubles 1d0 2d0 3d0) (doubles 0d0 0d0 0d0 1d0 1d0 0d0 0.8d0 0.6d0)
+                          (make-array 7 :element-type 'double-float :initial-element 0d0) (indices 9)))
+         (lambda (a) (sc:point-cone-code (first a) (second a) (third a) (fourth a)))
+         '())
+   ;; A cylinder and a circle are seven numbers, as an answer is, and the answer may be written over them: each is
+   ;; read whole before its answer is written.
+   (list "coalton-geometry/surface:point-cylinder!"
+         (lambda () (list (doubles 1d0 2d0 3d0) (doubles 0d0 0d0 0d0 1d0 1d0 0d0 2d0) (doubles 0d0 0d0 0d0 1d0 1d0 0d0 2d0)
+                          (indices 9)))
+         (lambda (a) (sc:point-cylinder-code (first a) (second a) (third a) (fourth a)))
+         '(((1 2) :same)))
+   (list "coalton-geometry/surface:point-circle!"
+         (lambda () (list (doubles 1d0 2d0 3d0) (doubles 0d0 0d0 0d0 1d0 1d0 0d0 2d0) (doubles 0d0 0d0 0d0 1d0 1d0 0d0 2d0)
+                          (indices 9)))
+         (lambda (a) (sc:point-circle-code (first a) (second a) (third a) (fourth a)))
+         '(((1 2) :same)))
    ;; Both ends of a cubic of seventeen control points: thirty-four numbers of the ends, and thirty-four of the
    ;; control points; two ends asked for, and two reports.
    (list "coalton-geometry/spline/curve:end-shape!"

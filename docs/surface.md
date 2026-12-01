@@ -1,12 +1,14 @@
 # Nearest points on surfaces of space
 
-**State: planned, 2026-11-30. Nothing is built.** This page is the whole module blocked
-out before any of it is detailed: what it holds, the shape every call shares, and the
-three passes it is built in. Numbers, bounds and the wording of promises are left for the
-last pass on purpose.
+**State: the first of three passes is built, 2026-11-30.** Every call is written and is
+right in the general position at ordinary sizes; the places with no single answer are
+written and not yet tested, and nothing is promised of extreme sizes, bounds or
+allocation. This page is the whole module blocked out before any of it is detailed: what
+it holds, the shape every call shares, and the three passes it is built in. Numbers,
+bounds and the wording of promises are left for the last pass on purpose.
 
-Package `coalton-geometry/surface`, to be in `src/surface.ct`. It stands on
-[the measures](measure.md) and repeats none of them.
+Package `coalton-geometry/surface`, in [`src/surface.ct`](../src/surface.ct). It stands
+beside [the measures](measure.md) and repeats none of them.
 
 ## What it is for
 
@@ -25,7 +27,9 @@ surfaces, seven doubles written for each, and a report for each.
     out, for each:  signed distance, nearest point (3), unit normal at it (3)
 
 The distance is positive outside the surface and negative inside. The unit normal is the
-gradient of the distance in the point, so no gradient is written apart.
+gradient of the distance in the point, so no gradient is written apart. A circle has no
+inside: its distance is not below zero, and its direction is the unit vector from the
+nearest point to the point given.
 
 | Call | The surface, as doubles | Where there is no single answer |
 | --- | --- | --- |
@@ -53,6 +57,7 @@ One set for the module, in the measures' words where they are the same.
 | no surface | A radius that is negative or no number, a half angle that is no angle |
 | many nearest | The point is where every direction is as near: the distance is written, the nearest point and normal are not |
 | at an apex | The nearest point is the cone's apex: distance and point are written, the normal is not |
+| on the curve | The point is on the circle: the distance, of nothing, and the point are written, the direction is not |
 
 Statuses are the measures': success, a bad size, a number given that is not finite. Any
 status but success writes nothing.
@@ -75,7 +80,7 @@ another is not yet blocked in.
 
 | Pass | What is done to all four calls | What is run |
 | --- | --- | --- |
-| 1. Blocking | The package, the statuses and reports, every call written by its short formula and right in the general position; this page's tables made true. One test a call, against exact arithmetic, at ordinary sizes | The module's own tests while building; both complete checks once at the commit |
+| 1. Blocking, built | The package, the statuses and reports, every call written by its short formula and right in the general position; this page's tables made true. One test a call, against exact arithmetic, at ordinary sizes | The module's own tests while building; both complete checks once at the commit |
 | 2. Shapes | The places with no single answer found and reported; radius of nothing; the cone's regions; the plane promise; the batch and aliasing rosters | The same |
 | 3. Refining | Extreme sizes, the bounds and their wording, allocation, planted defects, the scale sweep. Then one independent review of the whole module, and one batch of answers | The same, the planted defects once, and the review |
 
@@ -84,13 +89,26 @@ contract and none of the tests, as before. The earlier modules were reviewed bat
 batch; this one is small enough, and alike enough across its calls, that three reviews
 would find the same things three times.
 
+## What the first pass measured
+
+Each call against the same answer worked in rational numbers, with every root enclosed to
+`2^-200`: 300 problems of ordinary size in the general position, and five known by hand.
+1,152 answers given and 48 at an apex, each number within `2^-44` of the size of its
+problem, which is a blocking tolerance and no promise. One entry a call in the scale
+sweep, with every length scaled from the smallest number there is to `2^1020`; and one in
+the aliasing roster. Both complete checks pass at safety 1 and safety 0.
+
+The circle's two numbers in the half plane of its axis are formed in units of the larger
+of the offset and the radius: as first written they were formed at their own size, and
+among the smallest numbers the direction lost its places, which the sweep found.
+
 ## Left open, each with what is proposed
 
 1. **The cone is one nappe**, from the apex along the axis direction. A caller with both
    asks twice, with the direction reversed.
 2. **The cone's half angle is given as its cosine and its sine**, both positive, as the
    ellipse's rotation is given, and not as an angle: no sine or cosine is then taken in
-   the call.
+   the call. As built, the pair may be of any length and is brought to length one.
 3. **A radius of nothing is a surface**: a sphere that is a point, a cylinder that is its
    axis. Only a negative radius is none.
 4. **The cylinder and the cone have no ends.** Capped and trimmed surfaces need their
