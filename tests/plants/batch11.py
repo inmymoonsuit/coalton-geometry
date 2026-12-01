@@ -90,7 +90,7 @@ PLANTS = [
     (SOURCE, 'the second factor not looked at for a number that is not finite',
      '    (unless (and (all-finite? a) (all-finite? b))',
      '    (unless (and (all-finite? a) (all-finite? a))'),
-    (SOURCE, 'a rotation with nothing to give left with what was there before',
+    ("src/vectors.ct", 'a rotation with nothing to give left with what was there before',
      '      (arr:set! out (+ (* width i) k) math:nan))',
      '      (arr:set! out (+ (* width i) k) (arr:aref out (+ (* width i) k))))'),
     (SOURCE, "the vector part's length taken from the squares of its numbers as they stand",

@@ -1,6 +1,6 @@
 (asdf:defsystem "coalton-geometry"
   :description "A general-purpose geometry library in Coalton: B-spline basis functions and curves with their derivatives, and the nearest parameter of a curve to a point with its derivatives, the feet of a point on an ellipse and its shape at an angle, a parabola by its focus and vertex, and rotations of space as unit quaternions. See ROADMAP.md for what follows."
-  :version "0.16.3"
+  :version "0.16.4"
   :license "MIT"
   :defsystem-depends-on ("coalton-asdf")
   :depends-on ("coalton")
@@ -13,7 +13,7 @@
   ;; A module is added here as a :ct-file once it has a contract and a consumer, and the two
   ;; rosters then read it from the sources.
   :components ((:module "src" :serial t
-                :components ((:ct-file "scaled") (:ct-file "turns")
+                :components ((:ct-file "scaled") (:ct-file "vectors") (:ct-file "turns")
                              (:module "spline" :serial t
                               :components ((:ct-file "basis") (:ct-file "curve") (:ct-file "nearest")))
                              (:module "conic" :serial t

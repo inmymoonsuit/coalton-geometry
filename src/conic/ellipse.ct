@@ -2,6 +2,7 @@
   (:use #:coalton #:coalton-prelude)
   (:import-from #:coalton-geometry/internal/scaled #:finite? #:split-binary #:scale-binary #:times #:over #:times-split
                 #:over-split #:direction-split #:direction)
+  (:import-from #:coalton-geometry/internal/vectors #:all-finite?)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:math #:coalton/math))
   (:export #:FeetSearch #:make-feet-search
            #:EllipseError #:EllipseOutputAliased
@@ -575,13 +576,6 @@
       (arr:set! marks (+ (+ (* 8 i) 4) j) (arr:aref (.kinds store) j))))
 
   ;; ---- The call -----------------------------------------------------------------------------
-
-  (declare all-finite? (arr:LispArray F64 -> Boolean))
-  (define (all-finite? values)
-    (for ((k 0 (+ k 1))) :while (< k (arr:length values))
-      (unless (finite? (arr:aref values k))
-        (return False)))
-    True)
 
   (declare ellipse-status (arr:LispArray F64 -> EllipseStatus))
   (define (ellipse-status ellipse)

@@ -1,0 +1,48 @@
+(cl:defpackage #:coalton-geometry/internal/vectors
+  (:use #:coalton #:coalton-prelude)
+  (:import-from #:coalton-geometry/internal/scaled #:finite?)
+  (:local-nicknames (#:arr #:coalton/lisparray) (#:math #:coalton/math)))
+(cl:in-package #:coalton-geometry/internal/vectors)
+(cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
+
+;;; What the modules share of three numbers at a time and of a batch's arrays: one thing each, for every call that
+;;; looks at its inputs, blanks an answer, or takes a vector's size, length or product. Nothing here is exported; a
+;;; module imports what it uses by name.
+
+(coalton-toplevel
+  (declare all-finite? (arr:LispArray F64 -> Boolean))
+  (define (all-finite? values)
+    "Whether every number of an array is finite."
+    (for ((k 0 (+ k 1))) :while (< k (arr:length values))
+      (unless (finite? (arr:aref values k))
+        (return False)))
+    True)
+
+  (declare blank! (UFix * UFix * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (blank! i width report out reports)
+    "The answer numbered i, of width numbers, written as not numbers, under a report."
+    (for ((k 0 (+ k 1))) :while (< k width)
+      (arr:set! out (+ (* width i) k) math:nan))
+    (arr:set! reports i report))
+
+  (inline)
+  (declare largest3 (F64 * F64 * F64 -> F64))
+  (define (largest3 x y z)
+    "The largest magnitude among three numbers: the size a vector is divided by before anything of it is squared."
+    (max (abs x) (max (abs y) (abs z))))
+
+  (inline)
+  (declare root-of-squares3 (F64 * F64 * F64 -> F64))
+  (define (root-of-squares3 x y z)
+    "The length of a vector whose numbers are near one."
+    (sqrt (+ (+ (* x x) (* y y)) (* z z))))
+
+  (inline)
+  (declare dot3 (F64 * F64 * F64 * F64 * F64 * F64 -> F64))
+  (define (dot3 ax ay az bx by bz)
+    (+ (+ (* ax bx) (* ay by)) (* az bz)))
+
+  (inline)
+  (declare all-finite3? (F64 * F64 * F64 -> Boolean))
+  (define (all-finite3? x y z)
+    (and (finite? x) (and (finite? y) (finite? z)))))

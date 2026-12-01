@@ -1,6 +1,7 @@
 (cl:defpackage #:coalton-geometry/spline/nearest
   (:use #:coalton #:coalton-prelude)
   (:import-from #:coalton-geometry/internal/scaled #:finite?)
+  (:import-from #:coalton-geometry/internal/vectors #:all-finite?)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:math #:coalton/math) (#:cell #:coalton/cell)
                     (#:basis #:coalton-geometry/spline/basis) (#:curve #:coalton-geometry/spline/curve))
   (:export #:Search #:make-search #:search-dimension #:search-depth #:search-budget
@@ -789,13 +790,6 @@
                 (True report-foot))))
 
   ;; ---- The call -----------------------------------------------------------------------------
-
-  (declare all-finite? (arr:LispArray F64 -> Boolean))
-  (define (all-finite? values)
-    (for ((i 0 (+ i 1))) :while (< i (arr:length values))
-      (unless (finite? (arr:aref values i))
-        (return False)))
-    True)
 
   (declare nearest! (Search * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * F64 * F64
                      * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray F64 -> SearchStatus))

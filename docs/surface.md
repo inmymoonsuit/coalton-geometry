@@ -229,5 +229,3 @@ pinned Coalton compiler.
   from the three written: the distance's gradient in a centre is the normal's negative,
   and in a radius it is one below zero. Those in an axis are a later batch if asked for.
 - **Ends, caps and trims**, and freeform surfaces, which are a modelling kernel's.
-- **The shared helpers** of this module and the measures are written in each: lifting
-  them to one internal package is owed, and changes no answer.

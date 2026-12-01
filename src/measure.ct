@@ -2,6 +2,7 @@
   (:use #:coalton #:coalton-prelude)
   (:import-from #:coalton-geometry/internal/scaled #:finite?)
   (:import-from #:coalton-geometry/internal/turns #:followed)
+  (:import-from #:coalton-geometry/internal/vectors #:all-finite? #:blank! #:largest3 #:root-of-squares3 #:dot3 #:all-finite3?)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:math #:coalton/math))
   (:export #:MeasureStatus #:MeasureSuccess #:MeasureBadSize #:MeasureNonFinite #:MeasureBadTolerance
            #:measure-given #:measure-not-held #:measure-no-direction #:measure-no-gradient #:measure-parallel
@@ -42,39 +43,6 @@
   (define measure-no-gradient "The measure is written and has no gradient there: two points that are one, a point on the line it is measured from, or directions whose cross product is nothing. The gradient's places are written as not numbers." 3)
   (declare measure-parallel UFix)
   (define measure-parallel "From line-line!: the sine of the angle between the lines is no more than the tolerance given. The distance written is from the first line's point to the second line, and the points are that point and its foot." 4)
-
-  (declare all-finite? (arr:LispArray F64 -> Boolean))
-  (define (all-finite? values)
-    (for ((k 0 (+ k 1))) :while (< k (arr:length values))
-      (unless (finite? (arr:aref values k))
-        (return False)))
-    True)
-
-  (declare blank! (UFix * UFix * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
-  (define (blank! i width report out reports)
-    (for ((k 0 (+ k 1))) :while (< k width)
-      (arr:set! out (+ (* width i) k) math:nan))
-    (arr:set! reports i report))
-
-  (inline)
-  (declare largest3 (F64 * F64 * F64 -> F64))
-  (define (largest3 x y z)
-    (max (abs x) (max (abs y) (abs z))))
-
-  (inline)
-  (declare root-of-squares3 (F64 * F64 * F64 -> F64))
-  (define (root-of-squares3 x y z)
-    (sqrt (+ (+ (* x x) (* y y)) (* z z))))
-
-  (inline)
-  (declare dot3 (F64 * F64 * F64 * F64 * F64 * F64 -> F64))
-  (define (dot3 ax ay az bx by bz)
-    (+ (+ (* ax bx) (* ay by)) (* az bz)))
-
-  (inline)
-  (declare all-finite3? (F64 * F64 * F64 -> Boolean))
-  (define (all-finite3? x y z)
-    (and (finite? x) (and (finite? y) (finite? z))))
 
   (inline)
   (declare from-point (F64 * F64 * F64 -> F64))

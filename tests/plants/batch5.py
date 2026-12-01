@@ -51,7 +51,7 @@ PLANTS = [
     (SOURCE, "the feet allowed to be the array of points",
      "(or (unsafe-pointer-eq? feet ellipse) (unsafe-pointer-eq? feet points))",
      "(or (unsafe-pointer-eq? feet ellipse) (unsafe-pointer-eq? feet ellipse))"),
-    (SOURCE, "only the first coordinate of the points looked at for a number that is not finite",
+    ("src/vectors.ct", "only the first coordinate of the points looked at for a number that is not finite",
      "      (unless (finite? (arr:aref values k))",
      "      (unless (finite? (arr:aref values (* 0 k)))"),
     (SOURCE, "a foot's position turned the wrong way",

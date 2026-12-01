@@ -2,6 +2,7 @@
   (:use #:coalton #:coalton-prelude)
   (:import-from #:coalton-geometry/internal/scaled #:finite?)
   (:import-from #:coalton-geometry/internal/turns #:followed)
+  (:import-from #:coalton-geometry/internal/vectors #:all-finite? #:blank! #:largest3 #:root-of-squares3)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:math #:coalton/math))
   (:export #:RotationError #:RotationOutputAliased
            #:RotationStatus #:RotationSuccess #:RotationBadSize #:RotationNonFinite #:RotationBadSide
@@ -50,29 +51,6 @@
   (define half-turn-reach "2^-50: a scalar part within this of nothing, beside the quaternion's largest number, is a half turn's." #.(cl:scale-float 1d0 -50))
   (declare quarter-turn F64)
   (define quarter-turn "The double nearest a quarter turn." #.(cl:/ cl:pi 2))
-
-  (declare all-finite? (arr:LispArray F64 -> Boolean))
-  (define (all-finite? values)
-    (for ((k 0 (+ k 1))) :while (< k (arr:length values))
-      (unless (finite? (arr:aref values k))
-        (return False)))
-    True)
-
-  (declare blank! (UFix * UFix * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
-  (define (blank! i width report out reports)
-    (for ((k 0 (+ k 1))) :while (< k width)
-      (arr:set! out (+ (* width i) k) math:nan))
-    (arr:set! reports i report))
-
-  (inline)
-  (declare largest3 (F64 * F64 * F64 -> F64))
-  (define (largest3 x y z)
-    (max (abs x) (max (abs y) (abs z))))
-
-  (inline)
-  (declare root-of-squares3 (F64 * F64 * F64 -> F64))
-  (define (root-of-squares3 x y z)
-    (sqrt (+ (+ (* x x) (* y y)) (* z z))))
 
   ;; ---- The exponential ------------------------------------------------------------------------
 

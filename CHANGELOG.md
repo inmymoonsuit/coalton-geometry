@@ -2,6 +2,13 @@
 
 Changes a caller can meet.
 
+## 0.16.4 — 2026-11-30
+
+- **No answer changes.** The helpers the modules shared by copy are one internal package,
+  `coalton-geometry/internal/vectors`: the look at an input array for numbers that are not
+  finite, which six modules each had; the blank answer; and the size, the length and the
+  product of three numbers, which the rotations, the measures and the surfaces each had.
+
 ## 0.16.3 — 2026-11-30
 
 `surface`, after its review. [The review](docs/review16.md) is kept as written, and

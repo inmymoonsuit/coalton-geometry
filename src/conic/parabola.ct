@@ -2,6 +2,7 @@
   (:use #:coalton #:coalton-prelude)
   (:import-from #:coalton-geometry/internal/scaled #:finite? #:split-binary #:scale-binary #:times #:over #:times-split
                 #:over-split #:direction-split #:direction)
+  (:import-from #:coalton-geometry/internal/vectors #:all-finite?)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:math #:coalton/math))
   (:export #:ParabolaStatus #:ParabolaSuccess #:ParabolaBadSize #:ParabolaNonFinite #:ParabolaNoAxis #:ParabolaBadSense
            #:residual-given #:residual-at-focus #:residual-not-held
@@ -47,13 +48,6 @@
   (define tangent-given "The unit tangent and its five derivatives are written." 0)
   (declare tangent-not-held UFix)
   (define tangent-not-held "A derivative or a quantity on the way to one is too large to hold. Nothing is written but the report." 1)
-
-  (declare all-finite? (arr:LispArray F64 -> Boolean))
-  (define (all-finite? values)
-    (for ((k 0 (+ k 1))) :while (< k (arr:length values))
-      (unless (finite? (arr:aref values k))
-        (return False)))
-    True)
 
   (declare parabola-status (arr:LispArray F64 -> ParabolaStatus))
   (define (parabola-status parabola)
