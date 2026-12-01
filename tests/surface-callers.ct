@@ -1,7 +1,8 @@
 (cl:defpackage #:coalton-geometry/tests/surface-callers
   (:use #:coalton #:coalton-prelude)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:surface #:coalton-geometry/surface))
-  (:export #:point-sphere-code #:point-cylinder-code #:point-cone-code #:point-circle-code))
+  (:export #:point-sphere-code #:point-cylinder-code #:point-cone-code #:point-circle-code
+           #:point-sphere-loop #:point-cylinder-loop #:point-cone-loop #:point-circle-loop))
 (cl:in-package #:coalton-geometry/tests/surface-callers)
 (cl:declaim (cl:optimize (cl:speed 3) (cl:safety #.(cl:if (cl:member :coalton-geometry-safety-zero cl:*features*) 0 1))))
 
@@ -33,4 +34,32 @@
   (declare point-circle-code (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> UFix))
   (define (point-circle-code points circles out reports)
     "The status of point-circle! as a number."
-    (status-code (surface:point-circle! points circles out reports))))
+    (status-code (surface:point-circle! points circles out reports)))
+
+  (declare point-sphere-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (point-sphere-loop points spheres out reports tally count)
+    "count calls of point-sphere!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (surface:point-sphere! points spheres out reports) surface:SurfaceSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare point-cylinder-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (point-cylinder-loop points cylinders out reports tally count)
+    "count calls of point-cylinder!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (surface:point-cylinder! points cylinders out reports) surface:SurfaceSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare point-cone-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (point-cone-loop points cones out reports tally count)
+    "count calls of point-cone!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (surface:point-cone! points cones out reports) surface:SurfaceSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1)))))
+
+  (declare point-circle-loop (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix * arr:LispArray UFix * UFix -> Void))
+  (define (point-circle-loop points circles out reports tally count)
+    "count calls of point-circle!. The calls that do not succeed are counted into tally[0]."
+    (for () :repeat count
+      (unless (== (surface:point-circle! points circles out reports) surface:SurfaceSuccess)
+        (arr:set! tally 0 (+ (arr:aref tally 0) 1))))))

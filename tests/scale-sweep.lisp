@@ -462,6 +462,34 @@ scale to POWER, and those at OTHER-PLACES."
          (unless (every #'zerop reports) (error "point-circle! gave none: reports ~S" reports))
          (list (sweep-out "the distance and the nearest point" (sweep-columns out 7 '(0 1 2 3)) 1)
                (sweep-out "the unit vector" (sweep-columns out 7 '(4 5 6)) 0)))))
+   ;; An axis is a direction, and so is the pair of a cone's half angle: the answer is the same at every scale of either.
+   (sweep-entry "a point and a cylinder, the axis scaled"
+       (surface:point-cylinder!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let ((out (make-array 7 :element-type 'double-float :initial-element 0d0)) (reports (indices 9))
+             (cylinder (doubles 0.25d0 0.5d0 1d0 0d0 0d0 0d0 0.5d0)))
+         (replace cylinder (sweep-array (doubles 0.25d0 0.5d0 0.5d0) k) :start1 3)
+         (sweep-need (surface:point-cylinder! (doubles 1d0 -0.75d0 0.5d0) cylinder out reports) surface:SurfaceSuccess)
+         (unless (every #'zerop reports) (error "point-cylinder! gave none: reports ~S" reports))
+         (list (sweep-out "every number" out 0)))))
+   (sweep-entry "a point and a cone, the axis and the pair scaled"
+       (surface:point-cone!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let ((out (make-array 7 :element-type 'double-float :initial-element 0d0)) (reports (indices 9))
+             (cone (doubles 0.25d0 0.5d0 1d0 0d0 0d0 0d0 0d0 0d0)))
+         (replace cone (sweep-array (doubles 0.25d0 0.5d0 0.5d0 1d0 0.5d0) k) :start1 3)
+         (sweep-need (surface:point-cone! (doubles 1d0 -0.75d0 2d0) cone out reports) surface:SurfaceSuccess)
+         (unless (every #'zerop reports) (error "point-cone! gave none: reports ~S" reports))
+         (list (sweep-out "every number" out 0)))))
+   (sweep-entry "a point and a circle, the normal scaled"
+       (surface:point-circle!) 1d-13 '((-1020 1020 :exact))
+     (lambda (k)
+       (let ((out (make-array 7 :element-type 'double-float :initial-element 0d0)) (reports (indices 9))
+             (circle (doubles 0.25d0 0.5d0 1d0 0d0 0d0 0d0 0.5d0)))
+         (replace circle (sweep-array (doubles 0.25d0 0.5d0 0.5d0) k) :start1 3)
+         (sweep-need (surface:point-circle! (doubles 1d0 -0.75d0 0.5d0) circle out reports) surface:SurfaceSuccess)
+         (unless (every #'zerop reports) (error "point-circle! gave none: reports ~S" reports))
+         (list (sweep-out "every number" out 0)))))
    ;; A quaternion and an axis are directions: the twist about the axis is the same at every scale of either.
    (sweep-entry "the twist about an axis, the quaternion scaled"
        (rotation:twist!) 1d-13 '((-1020 1020 :exact))

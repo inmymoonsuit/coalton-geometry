@@ -21,9 +21,11 @@
 (defun surface-frame (point origin direction)
   "A point about an axis, in rationals: its height along the axis from the origin, its distance from the axis, the
 unit vector of the axis, and the unit vector from the axis to the point, or nil for a point on the axis."
-  (let* ((unit (let ((long (surface-root (exact-dot direction direction)))) (mapcar (lambda (v) (/ v long)) direction)))
-         (offset (mapcar #'- point origin)) (height (exact-dot offset unit))
-         (across (mapcar (lambda (r u) (- r (* height u))) offset unit))
+  ;; The part across the axis is taken with no root in it, so that a point on the axis has exactly none.
+  (let* ((square (exact-dot direction direction)) (long (surface-root square))
+         (unit (mapcar (lambda (v) (/ v long)) direction))
+         (offset (mapcar #'- point origin)) (step (/ (exact-dot offset direction) square)) (height (* step long))
+         (across (mapcar (lambda (r d) (- r (* step d))) offset direction))
          (radial (surface-root (exact-dot across across))))
     (values height radial unit (unless (zerop radial) (mapcar (lambda (a) (/ a radial)) across)))))
 

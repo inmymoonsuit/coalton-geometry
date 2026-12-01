@@ -19,6 +19,7 @@
     run-measure-tests
     run-measure-angle-tests
     run-surface-tests
+    run-surface-size-tests
     run-aliasing-tests
     run-scale-sweep-tests
     run-test-name-tests

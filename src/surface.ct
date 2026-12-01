@@ -14,7 +14,9 @@
 ;;;
 ;;; The arithmetic is the measures': a difference of two points is taken as the doubles give it, a vector is divided
 ;;; by its largest number before anything is squared, and its size is multiplied back once onto a product already
-;;; formed. A point's part across an axis is its offset less its part along, taken twice over.
+;;; formed. A point's part across an axis is its offset less its part along, taken twice over; and brought to
+;;; length one, it has its part along the axis taken away once more. Where less than half of it is then left, what
+;;; the subtractions left was a rounding along the axis, and the point is on the axis as the arithmetic finds it.
 
 (coalton-toplevel
   (derive Eq)
@@ -76,6 +78,22 @@
   (define (all-finite3? x y z)
     (and (finite? x) (and (finite? y) (finite? z))))
 
+  (inline)
+  (declare sum3 (F64 * F64 * F64 -> F64))
+  (define (sum3 p a b)
+    "p and a and b more: a and b are added first, so that one rounding and not two is of the size of p. Where a sum on the way is past the top of the format the three are added as their halves, and the sum is twice that: two of them may be past the top together where all three are not."
+    (let whole = (+ p (+ a b)))
+    (if (finite? whole)
+        whole
+        (* 2.0d0 (+ (* 0.5d0 p) (+ (* 0.5d0 a) (* 0.5d0 b))))))
+
+  (inline)
+  (declare less (F64 * F64 * F64 -> F64))
+  (define (less most part radius)
+    "most times part, less radius: formed in units of the larger of most and radius, so that the product is not past the top of the format where the difference is not."
+    (let size = (max most radius))
+    (* size (- (* (/ most size) part) (/ radius size))))
+
   (declare write7! (UFix * F64 * F64 * F64 * F64 * F64 * F64 * F64 * arr:LispArray F64 * arr:LispArray UFix -> Void))
   (define (write7! i signed qx qy qz nx ny nz out reports)
     "The seven numbers of the point numbered i, as given; or, where one of them is too large to hold, none."
@@ -136,7 +154,7 @@
     (let nx = (/ sx long))
     (let ny = (/ sy long))
     (let nz = (/ sz long))
-    (write7! i (- (* most long) radius)
+    (write7! i (less most long radius)
              (+ cx (* radius nx)) (+ cy (* radius ny)) (+ cz (* radius nz))
              nx ny nz out reports))
 
@@ -206,13 +224,20 @@
     (let gy = (/ wy across))
     (let gz = (/ wz across))
     (let long = (root-of-squares3 gx gy gz))
-    (let ex = (/ gx long))
-    (let ey = (/ gy long))
-    (let ez = (/ gz long))
-    (write7! i (- (* most (* across long)) radius)
-             (+ (+ px (* most (* ux step))) (* radius ex))
-             (+ (+ py (* most (* uy step))) (* radius ey))
-             (+ (+ pz (* most (* uz step))) (* radius ez))
+    (let left = (dot3 (/ gx long) (/ gy long) (/ gz long) ux uy uz))
+    (let hx = (- (/ gx long) (* left ux)))
+    (let hy = (- (/ gy long) (* left uy)))
+    (let hz = (- (/ gz long) (* left uz)))
+    (let kept = (root-of-squares3 hx hy hz))
+    (when (< kept 0.5d0)
+      (return (write-distance! i surface-many-nearest (- 0.0d0 radius) out reports)))
+    (let ex = (/ hx kept))
+    (let ey = (/ hy kept))
+    (let ez = (/ hz kept))
+    (write7! i (less most (* across long) radius)
+             (sum3 px (* most (* ux step)) (* radius ex))
+             (sum3 py (* most (* uy step)) (* radius ey))
+             (sum3 pz (* most (* uz step)) (* radius ez))
              ex ey ez out reports))
 
   (declare point-cylinder! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray UFix -> SurfaceStatus))
@@ -282,19 +307,28 @@
     (let wz = (- qz (* more uz)))
     (let h = (+ t more))
     (let across = (largest3 wx wy wz))
-    (let gx = (if (zero? across) 0.0d0 (/ wx across)))
-    (let gy = (if (zero? across) 0.0d0 (/ wy across)))
-    (let gz = (if (zero? across) 0.0d0 (/ wz across)))
-    (let long = (root-of-squares3 gx gy gz))
-    (let r = (* across long))
+    ;; A point with nothing across the axis has no direction from it: the three numbers are then nothing, and so
+    ;; is what is kept of them.
+    (let none = (zero? across))
+    (let gx = (if none 0.0d0 (/ wx across)))
+    (let gy = (if none 0.0d0 (/ wy across)))
+    (let gz = (if none 0.0d0 (/ wz across)))
+    (let long = (if none 1.0d0 (root-of-squares3 gx gy gz)))
+    (let left = (dot3 (/ gx long) (/ gy long) (/ gz long) ux uy uz))
+    (let hx = (- (/ gx long) (* left ux)))
+    (let hy = (- (/ gy long) (* left uy)))
+    (let hz = (- (/ gz long) (* left uz)))
+    (let kept = (root-of-squares3 hx hy hz))
+    (let on-axis = (< kept 0.5d0))
+    (let r = (if on-axis 0.0d0 (* across long)))
     (let tau = (+ (* c h) (* s r)))
     (unless (> tau 0.0d0)
       (return (write-point! i surface-at-apex (* most (root-of-squares3 sx sy sz)) px py pz out reports)))
-    (when (zero? across)
-      (return (write-distance! i surface-many-nearest (negate (* most (* s h))) out reports)))
-    (let ex = (/ gx long))
-    (let ey = (/ gy long))
-    (let ez = (/ gz long))
+    (when on-axis
+      (return (write-distance! i surface-many-nearest (- 0.0d0 (* most (* s h))) out reports)))
+    (let ex = (/ hx kept))
+    (let ey = (/ hy kept))
+    (let ez = (/ hz kept))
     (write7! i (* most (- (* c r) (* s h)))
              (+ px (* most (* tau (+ (* c ux) (* s ex)))))
              (+ py (* most (* tau (+ (* c uy) (* s ey)))))
@@ -318,6 +352,14 @@
     SurfaceSuccess)
 
   ;; ---- A circle of space ------------------------------------------------------------------------
+
+  (declare circle-axis! (UFix * F64 * F64 * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (circle-axis! i b radius out reports)
+    "A point on a circle's axis, b above its plane: as far from every point of the circle, by the length of (b, radius)."
+    (let top = (max (abs b) radius))
+    (write-distance! i surface-many-nearest
+                     (if (zero? top) 0.0d0 (* top (sqrt (+ (* (/ b top) (/ b top)) (* (/ radius top) (/ radius top))))))
+                     out reports))
 
   (declare one-point-circle! (arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
   (define (one-point-circle! points circles i out reports)
@@ -369,17 +411,21 @@
     (let b = (* most (+ t more)))
     (let across = (largest3 wx wy wz))
     (when (zero? across)
-      (let top = (max (abs b) radius))
-      (return (write-distance! i surface-many-nearest
-                               (if (zero? top) 0.0d0 (* top (sqrt (+ (* (/ b top) (/ b top)) (* (/ radius top) (/ radius top))))))
-                               out reports)))
+      (return (circle-axis! i b radius out reports)))
     (let gx = (/ wx across))
     (let gy = (/ wy across))
     (let gz = (/ wz across))
     (let long = (root-of-squares3 gx gy gz))
-    (let ex = (/ gx long))
-    (let ey = (/ gy long))
-    (let ez = (/ gz long))
+    (let left = (dot3 (/ gx long) (/ gy long) (/ gz long) ux uy uz))
+    (let hx = (- (/ gx long) (* left ux)))
+    (let hy = (- (/ gy long) (* left uy)))
+    (let hz = (- (/ gz long) (* left uz)))
+    (let kept = (root-of-squares3 hx hy hz))
+    (when (< kept 0.5d0)
+      (return (circle-axis! i b radius out reports)))
+    (let ex = (/ hx kept))
+    (let ey = (/ hy kept))
+    (let ez = (/ hz kept))
     (let nearx = (+ px (* radius ex)))
     (let neary = (+ py (* radius ey)))
     (let nearz = (+ pz (* radius ez)))

@@ -1,15 +1,14 @@
 # Nearest points on surfaces of space
 
-**State: two of three passes are built, 2026-11-30.** Every call is right in the general
-position at ordinary sizes, every report is reached at a place known by hand, the plane
-promise is held, and refusals and batches are tested. Nothing is promised yet of extreme
-sizes, bounds or allocation, and a point very near an axis that is not along a coordinate
-is the last pass's to settle. This page is the whole module blocked out before any of it is detailed: what
-it holds, the shape every call shares, and the three passes it is built in. Numbers,
-bounds and the wording of promises are left for the last pass on purpose.
+**State: built, 2026-11-30, in three passes over the whole module**, and waiting for its
+review by a reader given the commit and this page and none of the tests. The module was
+blocked out whole before any of it was detailed: every call in the general position
+first, then the places with no single answer, then sizes, bounds and allocation.
+[What each pass measured](#what-was-measured) is at the end.
 
 Package `coalton-geometry/surface`, in [`src/surface.ct`](../src/surface.ct). It stands
-beside [the measures](measure.md) and repeats none of them.
+beside [the measures](measure.md), whose conventions and arithmetic it shares, and repeats
+none of them.
 
 ## What it is for
 
@@ -27,113 +26,179 @@ surfaces, seven doubles written for each, and a report for each.
 
     out, for each:  signed distance, nearest point (3), unit normal at it (3)
 
-The distance is positive outside the surface and negative inside. The unit normal is the
+The distance is above zero outside the surface and below it inside. The unit normal is the
 gradient of the distance in the point, so no gradient is written apart. A circle has no
 inside: its distance is not below zero, and its direction is the unit vector from the
-nearest point to the point given.
+nearest point to the point given, which is the gradient of that distance.
 
 | Call | The surface, as doubles | Where there is no single answer |
 | --- | --- | --- |
 | `point-sphere!` | centre (3), radius: 4 | the point is the centre |
-| `point-cylinder!` | axis as a line (6), radius: 7 | the point is on the axis |
-| `point-cone!` | apex (3), axis direction (3), half angle as cosine and sine: 8 | the point is on the axis inside; and the apex, which is nearest to a whole region and has no normal |
-| `point-circle!` | centre (3), normal (3), radius: 7 | the point is on the circle's axis |
+| `point-cylinder!` | a point of the axis (3), the axis's direction (3), radius: 7 | the point is on the axis |
+| `point-cone!` | apex (3), the axis's direction from the apex (3), the cosine and the sine of the half angle: 8 | the point is on the axis inside; and the apex, which is nearest to a whole region and has no normal |
+| `point-circle!` | centre (3), the normal of its plane (3), radius: 7 | the point is on the circle's axis |
 
-**The plane is built already**: `point-plane!` of the measures is the nearest point on a
-plane, and this module points to it.
+**The plane is the measures'**: `point-plane!` is the nearest point on a plane.
 
 **The curve of space is the circle.** A spline curve of space is the spline module's own
 extension, later, on the search it already has; an ellipse of space is the ellipse module
 in a plane's frame, later.
 
-## Reports
+## Conventions
 
-One set for the module, in the measures' words where they are the same.
+- **A direction is three doubles of any length but nothing**, as in the measures: an axis
+  and a normal are not asked to be of length one, and no answer depends on their length.
+- **A cone is one nappe**, from the apex along the axis's direction, with no end. Its half
+  angle is given as a cosine and a sine, both above zero; the pair may be of any length
+  and is brought to length one. A caller with both nappes asks twice, with the direction
+  reversed.
+- **A cylinder and a cone have no ends.** Capped and trimmed surfaces need their edges
+  looked at and are a modelling kernel's.
+- **A radius of nothing is a surface**: a sphere and a circle of nothing are a point,
+  nearest from everywhere, and a cylinder of nothing is its axis. A radius below nothing
+  is no surface.
+- **Where every third number given is zero, every third number written is zero exactly**,
+  but of a circle's normal, which is then along the third axis: the plane promise of the
+  measures. A sphere is then a circle of the plane, a cylinder two lines and a cone two
+  rays.
+- **Inputs are read whole before an answer is written**, so the answers of a cylinder or a
+  circle, which are seven numbers as it is, may be written over it.
+- **A difference of two points is taken as the doubles give it**, and every promise is of
+  that difference, as in the measures.
 
-| Report | Meaning |
-| --- | --- |
-| given | The seven numbers are the answer |
-| not held | A number of the exact answer is past the top of the format; the rest is written |
-| no direction | The surface's own direction is nothing: an axis or a normal of three zeros |
-| no surface | A radius that is negative or no number, a half angle that is no angle |
-| many nearest | The point is where every direction is as near: the distance is written, the nearest point and normal are not |
-| at an apex | The nearest point is the cone's apex: distance and point are written, the normal is not |
-| on the curve | The point is on the circle: the distance, of nothing, and the point are written, the direction is not |
+## Statuses and reports
 
-Statuses are the measures': success, a bad size, a number given that is not finite. Any
-status but success writes nothing.
+A status is about the inputs, and any status but success writes nothing: a length that is
+not what the call needs, or a number given that is not finite. An empty batch is a
+success.
 
-## What is carried over, undetailed
-
-These are the library's standing terms. They are named here so that the first pass leaves
-room for them, and they are filled in by the last.
-
-- The plane promise: every third number given as zero, every third number written is zero.
-- Sizes from the smallest number there is to the largest a promise allows.
-- No tolerance of the library's own: a place with no answer is as the arithmetic finds it.
-- A bound for every number written, and no allocation in a call.
-- Inputs and outputs that are the same array, answered for.
-
-## The three passes
-
-Each pass is one commit over the whole module. Nothing is refined in one call while
-another is not yet blocked in.
-
-| Pass | What is done to all four calls | What is run |
+| Report | | What is written |
 | --- | --- | --- |
-| 1. Blocking, built | The package, the statuses and reports, every call written by its short formula and right in the general position; this page's tables made true. One test a call, against exact arithmetic, at ordinary sizes | The module's own tests while building; both complete checks once at the commit |
-| 2. Shapes, built | The places with no single answer found and reported; radius of nothing; the cone's regions; the plane promise; the batch and aliasing rosters | The same |
-| 3. Refining | Extreme sizes, the bounds and their wording, allocation, planted defects, the scale sweep. Then one independent review of the whole module, and one batch of answers | The same, the planted defects once, and the review |
+| 0 | `surface-given` | All seven numbers |
+| 1 | `surface-not-held` | Nothing: a number of the answer, or the difference of the point and the surface's own, is past the top of the format |
+| 2 | `surface-no-direction` | Nothing: an axis or a normal of three zeros |
+| 3 | `surface-no-surface` | Nothing: a radius below zero, or a half angle whose cosine or sine is not above zero |
+| 4 | `surface-many-nearest` | The distance alone: the point is where the surface is as near in every direction about it |
+| 5 | `surface-at-apex` | The distance and the apex: the cone has no normal there |
+| 6 | `surface-on-curve` | The distance, which is nothing, and the point: a point of a circle has no direction from it |
 
-**One review, at the end, of the module whole**, by a reader given the commit and this
-contract and none of the tests, as before. The earlier modules were reviewed batch by
-batch; this one is small enough, and alike enough across its calls, that three reviews
-would find the same things three times.
+A place not written is written as not a number. Where an axis is no direction and the
+radius is no surface, the report is of the direction.
 
-## What the first pass measured
+**No tolerance decides a report.** A point is at a centre, on an axis or at an apex as the
+arithmetic finds it:
 
-Each call against the same answer worked in rational numbers, with every root enclosed to
-`2^-200`: 300 problems of ordinary size in the general position, and five known by hand.
-1,152 answers given and 48 at an apex, each number within `2^-44` of the size of its
-problem, which is a blocking tolerance and no promise. One entry a call in the scale
-sweep, with every length scaled from the smallest number there is to `2^1020`; and one in
-the aliasing roster. Both complete checks pass at safety 1 and safety 0.
+- **A sphere's centre** is the point whose difference from it is three zeros. The distance
+  written is the radius, below zero.
+- **On an axis** is a point with nothing of its offset across the axis, after the part
+  along it has been taken away twice; or with what is left being a rounding that lies more
+  along the axis than across it. A cylinder writes its radius below zero; a cone, inside,
+  the distance to its side, below zero; a circle, the distance to every point of it. A
+  point that is on an axis in exact arithmetic and not in doubles is `surface-given`, with
+  a distance within its promise and a direction the promise says nothing of, as below.
+- **At an apex** is a point not ahead of the apex along the cone's side: with `h` its
+  height along the axis and `r` its distance from it, `c h + s r` not above zero. That is
+  the apex itself, everything behind it, and the points level with it along the side. The
+  distance written is the point's distance from the apex, above zero.
+- **On a circle** is a point whose two numbers in the half plane of the axis, its height
+  and its distance from the axis less the radius, are both nothing as the doubles give
+  them.
+- With a radius of nothing, the centre of a sphere and the axis of a cylinder are reported
+  as many nearest with a distance of nothing, and the centre of a circle as on the curve.
 
-The circle's two numbers in the half plane of its axis are formed in units of the larger
-of the offset and the radius: as first written they were formed at their own size, and
-among the smallest numbers the direction lost its places, which the sweep found.
+## What is promised
 
-## What the second pass measured
+With `r` the length of the difference of the point and the surface's own point as the
+doubles give it, `R` the radius, `ρ` the point's distance from the axis, and `ε = 2^-48`.
+Every bound has `2^-1072` added, for the roundings among the smallest numbers; and each
+number of a nearest point has a rounding of itself added, which is half its last place as
+it is written.
 
-- **Every report at a place known by hand**, 37 of them: a centre, an axis and a surface's
-  own point; a cone's apex, behind it on and off the axis, level with it along the side,
-  and its axis inside; a point of a circle; no axis, a radius below nothing, a half angle
-  whose cosine or sine is not above zero; and an offset too large to hold.
-- **A radius of nothing is a surface**, as proposed: a sphere and a circle of nothing are
-  a point, which is nearest from everywhere, and a cylinder of nothing is its axis. At that
-  point or on that axis the distance is nothing and no direction is written, under the
-  report of many nearest for a sphere and a cylinder, and of on the curve for a circle.
-- **The plane promise**: 300 problems with every third number given as zero, but of a
-  circle's normal, which is then along the third axis. Every third number written is zero
-  exactly, and every other number is held as in space: 1,126 given and 74 at an apex.
-- **Refusals** write nothing: four wrong sizes and every place of every input made
-  infinite or not a number, for each call. **Batches**: each answer of a batch of mixed
-  reports is what it is alone, bit for bit.
+| | The distance | Each number of the nearest point | Each number of the direction |
+| --- | --- | --- | --- |
+| Sphere | `ε (r + R)` | `ε R` | `ε` |
+| Cylinder | `ε (r + R)` | `ε r + R ε r / ρ` | `ε r / ρ` |
+| Cone | `4 ε r` | `4 ε r + 2 r (ε + ε r / ρ)` | `ε + ε r / ρ` |
+| Circle | `2 ε (r + R)` | `R ε r / ρ` | `ε + ε r / ρ + 2 ε (r + R) / d` |
 
-**Left for the last pass, found here**: a point on an axis that no double holds exactly,
-such as an axis along `(2, 2, 1)`, is not found to be on it, since a rounding is left
-across the axis; the measures met the same and it is settled as they settled it.
+- **`ε r / ρ` is how well the direction from an axis is known**: a point close to the axis
+  beside its distance from the surface's own point has a direction from the axis that is
+  poorly known, in that proportion, as the measures say of a point and a line. Where it
+  is one or more the promise of the direction and of the nearest point says nothing but
+  this: **under `surface-given` every number is a number, the direction is of length one
+  to `4 ε`, a cylinder's is across its axis and a cone's leans from its axis by the sine
+  of the half angle to `4 ε`, and a circle's nearest point is in the circle's plane.**
+- **A circle's direction is poorly known near the circle too**, in the proportion of the
+  sizes to the distance `d`, since it is the direction of a small difference.
+- **At an apex** the distance is within `4 ε r` and the apex is written bit for bit. A
+  point given within `2 ε r` of the line where the apex begins to be nearest may be
+  reported either way, and its distance is within the promise either way.
+- **`surface-many-nearest` is reported only for a point within `ε r` of the axis**, and
+  its distance is then within `2 ε (r + R)`.
+- **`surface-on-curve` is reported only for a point within `2 ε (r + R)` of the circle.**
+- **`surface-not-held` is reported only where a number of the answer is past the top of
+  the format**, as the arithmetic rounds it, or the difference of the points is. A product
+  or a sum on the way that is past the top where the answer is not is formed another way:
+  a distance less a radius in units of the larger, and a nearest point of three parts as
+  their halves.
+- **No call allocates.**
 
-## Left open, each with what is proposed
+## What was measured
 
-1. **The cone is one nappe**, from the apex along the axis direction. A caller with both
-   asks twice, with the direction reversed.
-2. **The cone's half angle is given as its cosine and its sine**, both positive, as the
-   ellipse's rotation is given, and not as an angle: no sine or cosine is then taken in
-   the call. As built, the pair may be of any length and is brought to length one.
-3. **A radius of nothing is a surface**: a sphere that is a point, a cylinder that is its
-   axis. Only a negative radius is none.
-4. **The cylinder and the cone have no ends.** Capped and trimmed surfaces need their
-   edges looked at and are a modelling kernel's.
-5. **Second derivatives are not written.** The normal is the first; how the normal turns
-   as the point moves is a later batch if a caller asks.
+**The first pass**, blocking: each call against the same answer worked in rational
+numbers, with every root enclosed to `2^-200`: 300 problems of ordinary size in the
+general position, and five known by hand; 1,152 answers given and 48 at an apex. The scale
+sweep found that the circle's two numbers in the half plane of its axis lost their places
+among the smallest numbers, and they are formed in units of the larger of the offset and
+the radius.
+
+**The second pass**, shapes: every report at 37 places known by hand; the plane promise
+over 300 problems, with every third number written zero exactly; refusals, which write
+nothing, for four wrong sizes and every place of every input made infinite or not a
+number; and batches of mixed reports, each answer what it is alone, bit for bit.
+
+**The third pass**, refining:
+
+- **Every size.** 1,500 problems, each of the four surfaces: 4,511 answers given, 13 not
+  held, 598 with many nearest, 758 at an apex and 21 on the curve. The worst number of a
+  nearest point is at 0.90 of its bound, which is the rounding of its own last place;
+  the worst distance at 0.08 and the worst direction at 0.05; and among the smallest
+  numbers the worst of any kind at 0.24. Lengths from the smallest number there is to `2^1023`;
+  axes and pairs of every length; radii of nothing, a millionth of the offset and a
+  million times it; points a hair apart at `2^52` from nothing; points on and beside an
+  axis, by steps from `1` to `2^-60` of the offset, for an axis no double holds, one along
+  a coordinate and one of whole numbers; points on axes whose numbers are one number, such as `(1, 1, 0)`, and beside them;
+  points of each surface and beside it; and three problems at the top of the format.
+- **A point on an axis that no double holds** is settled as the measures settled it: the
+  unit part across the axis has its part along taken away once more, and where less than
+  half is left the point is on the axis. On an axis such as `(1, 1, 0)` what the arithmetic
+  leaves of a point on it is along the axis exactly, and without this it was written as
+  the direction from the axis. Otherwise what is left is across the axis to a
+  rounding, which the tests hold of every direction written.
+- **At the top of the format** two things were formed another way, each with a fixture
+  that fails without it: a distance less a radius, where the distance from the centre is
+  past the top and the difference is not; and a cylinder's nearest point, where two of its
+  three parts are past the top together.
+- **The tests' own reference was wrong twice**, and the library right: a point exactly on
+  an axis was given a part across it by the root in the reference's unit vector, and its
+  distance from a circle was taken along a direction it does not have.
+- **Allocation**, through loops compiled in another file and package: 0 bytes a call of
+  four, for each call.
+- **The planted defects.** `tests/plants/surface.py`: 38 planted, 38 caught, and the restored source passes: 35 in one run, and the three that take what a rounding left along an axis for a part across it once the fixtures on even axes were added, which the first run showed were wanted. Two more were planted and taken out as no defects: a length checked against another that is checked to be the same, and a height along an axis without a correction far below its promise.
+- **The rosters**: seven entries of the scale sweep, the lengths scaled and the directions
+  scaled, each exact from `2^-1020` to `2^1020` and started at the smallest number there
+  is; four of the aliasing roster.
+
+Both complete checks pass at safety 1 and safety 0 on Windows x86-64, SBCL 2.6.10 and the
+pinned Coalton compiler.
+
+## Not in the module
+
+- **Second derivatives**: how the normal turns as the point moves. A later batch if a
+  caller asks.
+- **The gradients in the surface's own numbers**, its centre, axis and radius. They follow
+  from the three written: the distance's gradient in a centre is the normal's negative,
+  and in a radius it is one below zero. Those in an axis are a later batch if asked for.
+- **Ends, caps and trims**, and freeform surfaces, which are a modelling kernel's.
+- **The shared helpers** of this module and the measures are written in each: lifting
+  them to one internal package is owed, and changes no answer.

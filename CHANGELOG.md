@@ -2,6 +2,18 @@
 
 Changes a caller can meet.
 
+## 0.16.2 — 2026-11-30
+
+- **`surface`, the third of its three passes: the module is built**, and waits for its
+  review. Every number written has a bound, held from the smallest number there is to the
+  top of the format; no call allocates. [The contract](docs/surface.md) has the promises.
+- A point on an axis that no double holds is reported as on it where what the arithmetic
+  leaves across the axis is a rounding along it. Under `surface-given` the direction is
+  always of length one and stands to the axis as its surface says.
+- A sphere's and a cylinder's distance, and a cylinder's nearest point, are written where
+  a product or a sum on the way is past the top of the format and the answer is not.
+  0.16.1 reported them as not held.
+
 ## 0.16.1 — 2026-11-30
 
 - **`surface`, the second of its three passes.** Every report is tested at a place known
