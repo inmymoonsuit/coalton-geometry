@@ -42,7 +42,7 @@ need, adjusted so that nothing is built before what it stands on.
 | 13, built | `rotation` | The angle of a rotation about an axis, followed across whole turns. [Scope](rotation.md#batch-13-an-angle-followed-about-an-axis) | 11 |
 | 14, built | `measure` | Distances between points, lines and planes, with feet, nearest points and gradients. [Scope and contract](measure.md#batch-14-distances) | nothing |
 | 15, built | `measure` | Angles between directions, and about an axis, signed and followed, with gradients named where they do not exist. [Scope and contract](measure.md#batch-15-angles) | 14 |
-| 16, the first pass of three built | `surface` | Nearest points on a sphere, a cylinder, a cone and a circle of space, each with its distance and normal; the plane is the measures'. [The plan](surface.md), in three passes over the whole module | 14 |
+| 16, two passes of three built | `surface` | Nearest points on a sphere, a cylinder, a cone and a circle of space, each with its distance and normal; the plane is the measures'. [The plan](surface.md), in three passes over the whole module | 14 |
 
 **The order from batch 4 on is the first consumer's**, given on 2026-11-29 as the seven
 things it needs next, in the order it needs them; it reviews each before the next is built

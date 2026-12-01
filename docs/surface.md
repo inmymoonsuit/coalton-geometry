@@ -1,9 +1,10 @@
 # Nearest points on surfaces of space
 
-**State: the first of three passes is built, 2026-11-30.** Every call is written and is
-right in the general position at ordinary sizes; the places with no single answer are
-written and not yet tested, and nothing is promised of extreme sizes, bounds or
-allocation. This page is the whole module blocked out before any of it is detailed: what
+**State: two of three passes are built, 2026-11-30.** Every call is right in the general
+position at ordinary sizes, every report is reached at a place known by hand, the plane
+promise is held, and refusals and batches are tested. Nothing is promised yet of extreme
+sizes, bounds or allocation, and a point very near an axis that is not along a coordinate
+is the last pass's to settle. This page is the whole module blocked out before any of it is detailed: what
 it holds, the shape every call shares, and the three passes it is built in. Numbers,
 bounds and the wording of promises are left for the last pass on purpose.
 
@@ -81,7 +82,7 @@ another is not yet blocked in.
 | Pass | What is done to all four calls | What is run |
 | --- | --- | --- |
 | 1. Blocking, built | The package, the statuses and reports, every call written by its short formula and right in the general position; this page's tables made true. One test a call, against exact arithmetic, at ordinary sizes | The module's own tests while building; both complete checks once at the commit |
-| 2. Shapes | The places with no single answer found and reported; radius of nothing; the cone's regions; the plane promise; the batch and aliasing rosters | The same |
+| 2. Shapes, built | The places with no single answer found and reported; radius of nothing; the cone's regions; the plane promise; the batch and aliasing rosters | The same |
 | 3. Refining | Extreme sizes, the bounds and their wording, allocation, planted defects, the scale sweep. Then one independent review of the whole module, and one batch of answers | The same, the planted defects once, and the review |
 
 **One review, at the end, of the module whole**, by a reader given the commit and this
@@ -101,6 +102,27 @@ the aliasing roster. Both complete checks pass at safety 1 and safety 0.
 The circle's two numbers in the half plane of its axis are formed in units of the larger
 of the offset and the radius: as first written they were formed at their own size, and
 among the smallest numbers the direction lost its places, which the sweep found.
+
+## What the second pass measured
+
+- **Every report at a place known by hand**, 37 of them: a centre, an axis and a surface's
+  own point; a cone's apex, behind it on and off the axis, level with it along the side,
+  and its axis inside; a point of a circle; no axis, a radius below nothing, a half angle
+  whose cosine or sine is not above zero; and an offset too large to hold.
+- **A radius of nothing is a surface**, as proposed: a sphere and a circle of nothing are
+  a point, which is nearest from everywhere, and a cylinder of nothing is its axis. At that
+  point or on that axis the distance is nothing and no direction is written, under the
+  report of many nearest for a sphere and a cylinder, and of on the curve for a circle.
+- **The plane promise**: 300 problems with every third number given as zero, but of a
+  circle's normal, which is then along the third axis. Every third number written is zero
+  exactly, and every other number is held as in space: 1,126 given and 74 at an apex.
+- **Refusals** write nothing: four wrong sizes and every place of every input made
+  infinite or not a number, for each call. **Batches**: each answer of a batch of mixed
+  reports is what it is alone, bit for bit.
+
+**Left for the last pass, found here**: a point on an axis that no double holds exactly,
+such as an axis along `(2, 2, 1)`, is not found to be on it, since a rounding is left
+across the axis; the measures met the same and it is settled as they settled it.
 
 ## Left open, each with what is proposed
 

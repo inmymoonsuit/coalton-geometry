@@ -2,6 +2,13 @@
 
 Changes a caller can meet.
 
+## 0.16.1 — 2026-11-30
+
+- **`surface`, the second of its three passes.** Every report is tested at a place known
+  by hand, the plane promise is held, and refusals and batches are tested. A circle of
+  radius nothing is now its centre, nearest from everywhere; 0.16.0 reported its axis as
+  having many nearest points. Extreme sizes, bounds and allocation are still to come.
+
 ## 0.16.0 — 2026-11-30
 
 - **A new package, `coalton-geometry/surface`, in the first of its three passes.**
