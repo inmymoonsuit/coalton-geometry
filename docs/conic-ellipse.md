@@ -324,6 +324,17 @@ as beside a cusp. *As built first*, a step that could not be taken was unresolve
 fold asked for, and every stretch walked to its fold from a distance ended so, whatever
 the work allowed: [the second fix batch](fixes2.md) has the case the first consumer met.
 
+**The budget a fold walked to needs.** Each step of the walk is counted against the
+search's `budget`, and closing on a fold by halves takes a step for each halving of the way
+down to the spacing of doubles at the angle, and a few more. With a smaller budget the
+answer is `held-unresolved`, truthfully, and not the fold. *Measured, and not a promise*:
+on the first consumer's case the least budget that found the fold was 55 from 0.48 radians
+away, 53 from 0.21, 47 from 0.012, 45 from 0.0019 and 40 from 0.00006; over the 256 folds
+walked to in the tests' family, from 0.15 and 0.4 radians to either side of the evolute's
+parameter, it was from 49 to 60, and 56 or more for 13 of them. **A budget of 64 found
+every one**, and a caller that walks to folds should allow no less; the 600 that
+`make-feet-search` names is ten times that.
+
 **At an angle given within the slope's error of a fold**, the sign of the slope there cannot
 be told, and so neither can whether the angle is on a stretch at all. The call answers the
 fold it can enclose: `held-locus-end`, at the angle given, with the bound that holds the
