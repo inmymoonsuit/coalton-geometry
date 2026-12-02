@@ -674,18 +674,43 @@
        (for ((k 0 (+ k 1))) :while (< k 5)
          (arr:set! out (+ (* 5 i) k) math:nan)))))
 
-  (declare fold-end! (FeetStorage * UFix * F64 * Boolean * arr:LispArray F64 * arr:LispArray UFix -> Void))
-  (define (fold-end! store i angle first out reports)
-    "At an angle where the slope of E is not shown to have the sign of the kind: the end of the stretch, enclosed from the slope and its own rate of change, or unresolved. E and its two derivatives are in their slots."
+  (declare foot-enclosed? (FeetStorage * F64 -> Boolean))
+  (define (foot-enclosed? store gain)
+    "Whether the slope, at least gain here, is shown to stay above half of gain out to twice (|e| + e0) / gain, so that E changes by |e| + e0 on the way and a foot lies inside that radius, which is left in n-bound."
     (let num = (.num store))
     (let e0 = (arr:aref num n-e0))
+    (let radius = (* (/ (* 2.0d0 (+ (abs (arr:aref num n-e)) e0)) gain) kept-up))
+    (let lost = (* (+ (* (+ (abs (arr:aref num n-dde)) (* 4.0d0 e0)) radius)
+                      (* (* 0.5d0 (arr:aref num n-m3)) (* radius radius)))
+                   kept-up))
+    (arr:set! num n-bound radius)
+    (<= lost (* 0.5d0 gain)))
+
+  (declare fold-end! (FeetStorage * UFix * F64 * Boolean * arr:LispArray F64 * arr:LispArray UFix -> Void))
+  (define (fold-end! store i angle first out reports)
+    "At an angle where the slope of E is not shown to have the sign of the kind, or where no step can be taken: a foot enclosed within half a last place, the end of the stretch enclosed from the slope and its own rate of change, or unresolved. E and its two derivatives are in their slots."
+    (let num = (.num store))
+    (let e = (arr:aref num n-e))
+    (let e0 = (arr:aref num n-e0))
     (let de = (arr:aref num n-de))
-    (let steep = (- (abs (arr:aref num n-dde)) (* 4.0d0 e0)))
+    (let dde = (arr:aref num n-dde))
+    (let gain = (- (abs de) e0))
+    (let steep = (- (abs dde) (* 4.0d0 e0)))
     (let reach = (* (/ (* 2.0d0 (+ (abs de) e0)) steep) kept-up))
     (cond
       ;; The slope has the wrong sign beyond its error at the angle given: the stretch does not hold it.
       ((and first (> (abs de) (* e0 kept-up)))
        (write-held! store i held-locus-end angle 0.0d0 out reports))
+      ;; No step could be taken because the step to the foot is less than half a last place of the angle: the foot
+      ;; is within twice (|e| + e0) / gain of here where the slope is shown that far.
+      ((and (not first) (> (abs de) (* e0 kept-up)) (foot-enclosed? store gain))
+       (write-held! store i held-foot angle (arr:aref num n-bound) out reports))
+      ;; Where the slope is still beyond its error, the fold is ahead on the walk's side and E stays away from zero
+      ;; on the way to it only where E and E'' have one sign and |e| - e0 is above what E can change by across reach.
+      ((and (> (abs de) (* e0 kept-up))
+            (not (and (== (> e 0.0d0) (> dde 0.0d0))
+                      (> (- (abs e) e0) (* (* (+ (abs de) e0) reach) kept-up)))))
+       (write-held! store i held-unresolved angle 0.0d0 out reports))
       ;; The slope changes by at least half of steep for each unit of the angle within reach, and so
       ;; passes through zero there.
       ((and (> steep 0.0d0) (<= (* (* (arr:aref num n-m3) reach) kept-up) steep) (finite? reach))
@@ -738,7 +763,7 @@
          (let kappa = (+ (if (< (* toward (* wanted dde)) 0.0d0) (abs dde) 0.0d0) (* 4.0d0 e0)))
          ;; r = 2 gain / (kappa + sqrt(kappa^2 + 2 m3 gain)), with the root formed from its two parts scaled
          ;; by the larger, so that no square of a product of lengths is taken.
-         (let part = (* (sqrt (* 2.0d0 m3)) (sqrt gain)))
+         (let part = (* 2.0d0 (* (sqrt (* 0.5d0 m3)) (sqrt gain))))
          (let larger = (max kappa part))
          (let ratio = (/ (min kappa part) larger))
          (let r = (* (/ (* 2.0d0 gain) (+ kappa (* (* larger (sqrt (+ 1.0d0 (* ratio ratio)))) kept-up))) kept-down))
@@ -996,15 +1021,22 @@
   (declare pair-through-zero? (arr:LispArray F64 * arr:LispArray F64 -> Boolean))
   (define (pair-through-zero? from to)
     "Whether the cosine and sine, blended from one ellipse to the other, come within the arithmetic's reach of both being zero somewhere on the way."
-    (let c = (arr:aref from 4))
-    (let s = (arr:aref from 5))
-    (let dc = (- (arr:aref to 4) c))
-    (let ds = (- (arr:aref to 5) s))
+    (let c1 = (arr:aref from 4))
+    (let s1 = (arr:aref from 5))
+    (let c2 = (arr:aref to 4))
+    (let s2 = (arr:aref to 5))
+    (let scale = (max (max (abs c1) (abs s1)) (max (abs c2) (abs s2))))
+    (let c = (/ c1 scale))
+    (let s = (/ s1 scale))
+    (let to-c = (/ c2 scale))
+    (let to-s = (/ s2 scale))
+    (let dc = (- to-c c))
+    (let ds = (- to-s s))
     (let across = (+ (* dc dc) (* ds ds)))
     (let along = (if (zero? across) 0.0d0 (max 0.0d0 (min 1.0d0 (/ (negate (+ (* c dc) (* s ds))) across)))))
     (let u = (+ c (* along dc)))
     (let v = (+ s (* along ds)))
-    (let most = (max (+ (* c c) (* s s)) (+ (* (arr:aref to 4) (arr:aref to 4)) (* (arr:aref to 5) (arr:aref to 5)))))
+    (let most = (max (+ (* c c) (* s s)) (+ (* to-c to-c) (* to-s to-s))))
     (not (> (+ (* u u) (* v v)) (* margin most))))
 
   (declare follow-foot! (FeetSearch * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64
