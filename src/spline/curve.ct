@@ -1,6 +1,6 @@
 (cl:defpackage #:coalton-geometry/spline/curve
   (:use #:coalton #:coalton-prelude)
-  (:import-from #:coalton-geometry/internal/scaled #:finite? #:split-binary #:scale-binary #:add-binary #:times #:times-split #:over-split #:direction)
+  (:import-from #:coalton-geometry/internal/scaled #:finite? #:split-binary #:scale-binary #:add-binary #:times #:over #:times-split #:over-split #:direction)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:cell #:coalton/cell) (#:math #:coalton/math)
                     (#:basis #:coalton-geometry/spline/basis))
   (:export #:evaluate! #:evaluate-batch!
@@ -258,8 +258,10 @@
        (let d2 = (if (== end end-first)
                      (- (arr:aref knots (+ p 2)) (arr:aref knots p))
                      (- (arr:aref knots (- last p)) (arr:aref knots (- (- last p) 2)))))
+       (let (values d1-part d1-exponent) = (split-binary d1))
+       (let (values span-part span-exponent) = (over d1-part d1-exponent d2))
        (let (values weight-part weight-exponent)
-         = (split-binary (* (/ (math:integral->num (- p 1)) (math:integral->num p)) (/ d1 d2))))
+         = (times span-part span-exponent (/ (math:integral->num (- p 1)) (math:integral->num p))))
        ;; The second leg as its direction and its length, a fraction and an exponent; nothing where it is no leg.
        ;; The curvature is weight |L2| turn / |L1|^2 with turn the first direction across the second; in the end's
        ;; control point it is weight |L2| ((-y2, x2) + 3 turn w) / |L1|^3; in the third, weight (-w_y, w_x) / |L1|^2;
