@@ -324,6 +324,19 @@ as beside a cusp. *As built first*, a step that could not be taken was unresolve
 fold asked for, and every stretch walked to its fold from a distance ended so, whatever
 the work allowed: [the second fix batch](fixes2.md) has the case the first consumer met.
 
+**A step that cannot be taken is not always at a fold, and a foot is looked for first.**
+Where the step to the foot is less than half a last place of the angle, as it is many
+turns on, the walk stops beside the foot with `E` still beyond its error. So where the
+walk stops with its slope still shown, the foot's own enclosure is asked first: the slope,
+at least `g` here, is shown to stay above half of `g` out to twice `(|E| + e0) / g`, and
+the answer is `held-foot` with that bound. Failing that, a fold is enclosed only where it
+is ahead of the walk and no foot lies before it: where `E` and `E''` have one sign, and
+`|E| - e0` is above what `E` can change by across `ρ`. Otherwise the point is unresolved.
+*As built in the second fix batch*, the fold was asked for at once, and an angle within
+half a last place of a foot, or with the fold behind it, could be answered as the end of
+its stretch: [the third fix batch](fixes3.md) has what was measured. At angles below a
+million turns no answer that was measured changed.
+
 **The budget a fold walked to needs.** Each step of the walk is counted against the
 search's `budget`, and closing on a fold by halves takes a step for each halving of the way
 down to the spacing of doubles at the angle, and a few more. With a smaller budget the

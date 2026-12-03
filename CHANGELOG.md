@@ -2,6 +2,24 @@
 
 Changes a caller can meet.
 
+## 0.16.5 — 2026-12-02
+
+Four fixes and two speed-ups contributed by Robert Smith, merged after a review.
+[The third fix batch](docs/fixes3.md) has what was measured.
+
+- **`end-shape!` writes the curvature where the first knot span is far smaller than the
+  first two together.** 0.16.4 formed their quotient as one number, which underflowed, and
+  wrote a curvature of nothing.
+- **`held-foot!` does not answer the end of a stretch where a foot is at hand**, at an
+  angle within half a last place of the foot or with the fold behind it. It answers the
+  foot, or unresolved. Only angles of about `10^10` turns were found to change.
+- **`held-foot!` finds a foot of an ellipse whose equation's third-derivative bound is
+  above `2^1023`.** 0.16.4 doubled the bound before taking its root and answered an end.
+- **`follow-foot!` accepts a cosine and sine pair too small or too large to square.**
+  0.16.4 refused it with `EllipseBadRotation`.
+- `nearest!`, `differentiate!`, the ellipse's calls and the parabola's are faster, with no
+  answer changed.
+
 ## 0.16.4 — 2026-11-30
 
 - **No answer changes.** The helpers the modules shared by copy are one internal package,
