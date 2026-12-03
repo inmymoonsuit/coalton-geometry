@@ -1,6 +1,6 @@
 (cl:defpackage #:coalton-geometry/spline/curve
   (:use #:coalton #:coalton-prelude)
-  (:import-from #:coalton-geometry/internal/scaled #:finite? #:split-binary #:scale-binary #:add-binary #:times #:times-split #:over-split #:direction)
+  (:import-from #:coalton-geometry/internal/scaled #:finite? #:split-binary #:scale-binary #:add-binary #:times #:over #:times-split #:over-split #:direction)
   (:local-nicknames (#:arr #:coalton/lisparray) (#:cell #:coalton/cell) (#:math #:coalton/math)
                     (#:basis #:coalton-geometry/spline/basis))
   (:export #:evaluate! #:evaluate-batch!
@@ -78,6 +78,36 @@
           (True (combine-wide! rows row controls from dimension width True out dest) (values)))))
     (for ((i (* computed dimension) (+ i 1))) :while (< i (* (+ order 1) dimension))
       (arr:set! out (+ offset i) 0.0d0)))
+
+  (declare combine-into! (arr:LispArray F64 * UFix * arr:LispArray F64 * UFix * UFix * UFix * UFix * UFix
+                          * arr:LispArray F64 * UFix -> Boolean))
+  (define (combine-into! rows at controls first dimension width computed order out offset)
+    "Write into an internal workspace out from offset in one pass, returning False if any coordinate is not finite."
+    (for ((m 0 (+ m 1))) :while (< m computed)
+      (for ((c 0 (+ c 1))) :while (< c dimension)
+        (let row = (+ at (* m width)))
+        (let from = (+ (* first dimension) c))
+        (let dest = (+ offset (+ (* m dimension) c)))
+        (let value = (combine rows row controls from dimension width))
+        (cond
+          ((finite? value) (arr:set! out dest value))
+          ((combine-wide! rows row controls from dimension width True out dest) (values))
+          (True (return False)))))
+    (for ((i (* computed dimension) (+ i 1))) :while (< i (* (+ order 1) dimension))
+      (arr:set! out (+ offset i) 0.0d0))
+    True)
+
+  (declare evaluate-into! (basis:Basis * arr:LispArray F64 * UFix * F64 * UFix * arr:LispArray F64 * arr:LispArray F64
+                           -> basis:BasisStatus))
+  (define (evaluate-into! handle controls dimension parameter order rows out)
+    "Evaluate into internal workspaces rows and out in one pass, for a caller that has already checked sizes, order and aliasing."
+    (let status = (basis:evaluate! handle parameter order rows))
+    (unless (== status basis:BasisSuccess)
+      (return status))
+    (let p = (basis:degree handle))
+    (if (combine-into! rows 0 controls (- (basis:latest-span handle) p) dimension (+ p 1) (+ (min order p) 1) order out 0)
+        basis:BasisSuccess
+        basis:BasisNonFinite))
 
   (declare evaluate! (basis:Basis * arr:LispArray F64 * UFix * F64 * UFix * arr:LispArray F64 * arr:LispArray F64
                       -> basis:BasisStatus))
@@ -258,8 +288,10 @@
        (let d2 = (if (== end end-first)
                      (- (arr:aref knots (+ p 2)) (arr:aref knots p))
                      (- (arr:aref knots (- last p)) (arr:aref knots (- (- last p) 2)))))
+       (let (values d1-part d1-exponent) = (split-binary d1))
+       (let (values span-part span-exponent) = (over d1-part d1-exponent d2))
        (let (values weight-part weight-exponent)
-         = (split-binary (* (/ (math:integral->num (- p 1)) (math:integral->num p)) (/ d1 d2))))
+         = (times span-part span-exponent (/ (math:integral->num (- p 1)) (math:integral->num p))))
        ;; The second leg as its direction and its length, a fraction and an exponent; nothing where it is no leg.
        ;; The curvature is weight |L2| turn / |L1|^2 with turn the first direction across the second; in the end's
        ;; control point it is weight |L2| ((-y2, x2) + 3 turn w) / |L1|^3; in the third, weight (-w_y, w_x) / |L1|^2;

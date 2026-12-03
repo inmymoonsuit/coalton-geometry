@@ -74,20 +74,19 @@
 
   ;; ---- How far a point is from the parabola --------------------------------------------------
 
-  (declare one-residual! (arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
-  (define (one-residual! parabola points i out reports)
+  (inline)
+  (declare one-residual! (arr:LispArray F64 * arr:LispArray F64 * F64 * F64 * F64 * IFix * UFix * arr:LispArray F64
+                          * arr:LispArray UFix -> Void))
+  (define (one-residual! parabola points ux uy f-part f-exponent i out reports)
     "The distance of the point numbered i from the focus less its distance from the directrix, and the derivatives of that in the point, the focus and the vertex. With u the unit vector from the vertex to the focus, f the distance between them and n the vector a quarter turn on from u, the distance from the directrix is (X - V) . u + f. Each unit vector is formed from its vector brought to a size near one, and f is kept as a fraction and an exponent wherever something is divided by it."
     (let fx = (arr:aref parabola 0))
     (let fy = (arr:aref parabola 1))
-    (let wx = (- fx (arr:aref parabola 2)))
-    (let wy = (- fy (arr:aref parabola 3)))
     (let dx = (- (arr:aref points (* 2 i)) fx))
     (let dy = (- (arr:aref points (+ (* 2 i) 1)) fy))
     (let ex = (- (arr:aref points (* 2 i)) (arr:aref parabola 2)))
     (let ey = (- (arr:aref points (+ (* 2 i) 1)) (arr:aref parabola 3)))
-    (unless (and (and (finite? wx) (finite? wy)) (and (and (finite? dx) (finite? dy)) (and (finite? ex) (finite? ey))))
+    (unless (and (and (finite? dx) (finite? dy)) (and (finite? ex) (finite? ey)))
       (return (blank! i 7 0 residual-not-held out reports)))
-    (let (values ux uy f-part f-exponent) = (direction wx wy))
     (let f = (scale-binary f-part f-exponent))
     (let base = (* 7 i))
     ;; The distance from the directrix.
@@ -137,20 +136,26 @@
     (let status = (parabola-status parabola))
     (unless (== status ParabolaSuccess)
       (return status))
+    (when (zero? count)
+      (return ParabolaSuccess))
+    (let wx = (- (arr:aref parabola 0) (arr:aref parabola 2)))
+    (let wy = (- (arr:aref parabola 1) (arr:aref parabola 3)))
+    (unless (and (finite? wx) (finite? wy))
+      (for ((i 0 (+ i 1))) :while (< i count)
+        (blank! i 7 0 residual-not-held out reports))
+      (return ParabolaSuccess))
+    (let (values ux uy f-part f-exponent) = (direction wx wy))
     (for ((i 0 (+ i 1))) :while (< i count)
-      (one-residual! parabola points i out reports))
+      (one-residual! parabola points ux uy f-part f-exponent i out reports))
     ParabolaSuccess)
 
   ;; ---- The shape at a point of the parabola ---------------------------------------------------
 
-  (declare one-curvature! (arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64 * arr:LispArray UFix -> Void))
-  (define (one-curvature! parabola parameters i out reports)
+  (inline)
+  (declare one-curvature! (arr:LispArray F64 * F64 * F64 * F64 * IFix * UFix * arr:LispArray F64 * arr:LispArray UFix
+                           -> Void))
+  (define (one-curvature! parameters ux uy f-part f-exponent i out reports)
     "The radius of curvature at the point whose place across the axis is the parameter numbered i, and its derivatives. With t the parameter over twice f, and h the root of 1 + t^2, the radius is 2 f h^3. f, t and h are each a fraction and an exponent until a number is written."
-    (let wx = (- (arr:aref parabola 0) (arr:aref parabola 2)))
-    (let wy = (- (arr:aref parabola 1) (arr:aref parabola 3)))
-    (unless (and (finite? wx) (finite? wy))
-      (return (blank! i 6 0 curvature-not-held out reports)))
-    (let (values ux uy f-part f-exponent) = (direction wx wy))
     ;; t = U / 2f, the parameter taken apart before it is divided: halving one too small to be normal would round it.
     (let (values u-part u-exponent) = (split-binary (arr:aref parameters i)))
     (let (values t-part t-exponent) = (over-split u-part (- u-exponent 1) f-part f-exponent))
@@ -192,8 +197,17 @@
     (let status = (parabola-status parabola))
     (unless (== status ParabolaSuccess)
       (return status))
+    (when (zero? count)
+      (return ParabolaSuccess))
+    (let wx = (- (arr:aref parabola 0) (arr:aref parabola 2)))
+    (let wy = (- (arr:aref parabola 1) (arr:aref parabola 3)))
+    (unless (and (finite? wx) (finite? wy))
+      (for ((i 0 (+ i 1))) :while (< i count)
+        (blank! i 6 0 curvature-not-held out reports))
+      (return ParabolaSuccess))
+    (let (values ux uy f-part f-exponent) = (direction wx wy))
     (for ((i 0 (+ i 1))) :while (< i count)
-      (one-curvature! parabola parameters i out reports))
+      (one-curvature! parameters ux uy f-part f-exponent i out reports))
     ParabolaSuccess)
 
   (inline)
@@ -203,15 +217,11 @@
     (arr:set! out place (negate (* wy rate)))
     (arr:set! out (+ place 1) (* wx rate)))
 
-  (declare one-tangent! (arr:LispArray F64 * arr:LispArray F64 * arr:LispArray F64 * UFix * arr:LispArray F64
+  (inline)
+  (declare one-tangent! (arr:LispArray F64 * arr:LispArray F64 * F64 * F64 * F64 * IFix * UFix * arr:LispArray F64
                          * arr:LispArray UFix -> Void))
-  (define (one-tangent! parabola parameters senses i out reports)
+  (define (one-tangent! parameters senses ux uy f-part f-exponent i out reports)
     "The unit tangent at the parameter numbered i in the sense given, and its derivatives. The tangent in the sense the parameter grows is t u + n over h; it turns with the parameter at -1 / (2 f h^2), and with the focus as the axis turns, n / f, and as t changes with f, t u / (f h^2)."
-    (let wx = (- (arr:aref parabola 0) (arr:aref parabola 2)))
-    (let wy = (- (arr:aref parabola 1) (arr:aref parabola 3)))
-    (unless (and (finite? wx) (finite? wy))
-      (return (blank! i 12 0 tangent-not-held out reports)))
-    (let (values ux uy f-part f-exponent) = (direction wx wy))
     (let (values u-part u-exponent) = (split-binary (arr:aref parameters i)))
     (let (values t-part t-exponent) = (over-split u-part (- u-exponent 1) f-part f-exponent))
     ;; (t, 1) over h: the parts of the tangent along the axis and across it.
@@ -257,6 +267,15 @@
     (for ((i 0 (+ i 1))) :while (< i count)
       (unless (or (== (arr:aref senses i) 1.0d0) (== (arr:aref senses i) -1.0d0))
         (return ParabolaBadSense)))
+    (when (zero? count)
+      (return ParabolaSuccess))
+    (let wx = (- (arr:aref parabola 0) (arr:aref parabola 2)))
+    (let wy = (- (arr:aref parabola 1) (arr:aref parabola 3)))
+    (unless (and (finite? wx) (finite? wy))
+      (for ((i 0 (+ i 1))) :while (< i count)
+        (blank! i 12 0 tangent-not-held out reports))
+      (return ParabolaSuccess))
+    (let (values ux uy f-part f-exponent) = (direction wx wy))
     (for ((i 0 (+ i 1))) :while (< i count)
-      (one-tangent! parabola parameters senses i out reports))
+      (one-tangent! parameters senses ux uy f-part f-exponent i out reports))
     ParabolaSuccess))

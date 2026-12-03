@@ -202,6 +202,29 @@ work allowed, since the slope's own rate of change is far from nothing there and
         (held-check "three turns on" flat point (doubles (+ 0.3d0 (* 6 pi))) (indices 1) record)
       (assert (and (= (aref reports 0) ellipse:held-foot) (<= (abs (- (aref out 0) 0.48403165758688704d0 (* 6 pi))) 1d-11))
               () "Three turns on: report ~D at ~S." (aref reports 0) (aref out 0)))
+    ;; A foot near a fold on the inside of the evolute: at an angle many turns on that is a last place from the
+    ;; foot, where the step to the foot is less than half a last place, the foot is enclosed and not mistaken for
+    ;; the fold; and where m3 is above half the largest double, 2 m3 does not overflow and hide the foot.
+    (let* ((param 0.35d0) (tx (* -5d0 (sin param))) (ty (* 2d0 (cos param))) (size (sqrt (+ (* tx tx) (* ty ty))))
+           (px (+ (* 4.2d0 (expt (cos param) 3)) (* 1d-3 (/ tx size))))
+           (py (+ (* -10.5d0 (expt (sin param) 3)) (* 1d-3 (/ ty size))))
+           (inside (doubles px py px py))
+           (scale (scale-float 0.7d0 509))
+           (large-conic (doubles 0d0 0d0 (* 5d0 scale) (* 2d0 scale) 1d0 0d0))
+           (large-point (doubles (* px scale) (* py scale) (* px scale) (* py scale))))
+      (multiple-value-bind (out reports)
+          (held-run (ellipse:make-feet-search 44 600) flat inside (doubles 50265.8483214769d0 (+ 0.355d0 (* 1d14 2d0 pi)))
+                    (indices 1 1) 0d0)
+        (assert (and (= (aref reports 0) ellipse:held-foot) (<= (aref out 1) 1d-11)) ()
+                "Near a fold, many turns on: report ~D at ~S within ~S." (aref reports 0) (aref out 0) (aref out 1))
+        (assert (= (aref reports 1) ellipse:held-unresolved) ()
+                "A fold behind the angle given, where no step can be taken: report ~D." (aref reports 1)))
+      (multiple-value-bind (out reports)
+          (held-run (ellipse:make-feet-search 44 600) large-conic large-point (doubles 0.355d0 0.37d0) (indices 1 1) 0d0)
+        (assert (and (every (lambda (r) (= r ellipse:held-foot)) reports)
+                     (<= (abs (- (aref out 0) 0.3658640402073925d0)) 1d-11)
+                     (<= (abs (- (aref out 5) 0.3658640402073925d0)) 1d-11))
+                () "m3 above half the largest double: reports ~S, angles ~S and ~S." reports (aref out 0) (aref out 5))))
     ;; From beside the greatest foot a least foot is not to be had: the slope there has the other sign, and the
     ;; stretch ends where it is asked. A greatest foot is.
     (multiple-value-bind (out reports) (held-check "a least foot asked beside the greatest" flat point (doubles -3d0) (indices 1) record)
@@ -411,6 +434,13 @@ the angle."
     (multiple-value-bind (report angle)
         (follow-check "three turns on" flat flat (doubles 6d0 3d0) (doubles 6.5d0 2d0) (+ least (* 6 pi)) 1 record)
       (assert (and (= report ellipse:follow-foot) (> angle 18d0))))
+    ;; A pair whose numbers are too small to square as they stand is still a direction, and does not pass through zero.
+    (let* ((small-pair (scale-float 1d0 -600))
+           (scaled-circle (doubles 0d0 0d0 5d0 5d0 small-pair 0d0)))
+      (multiple-value-bind (report angle)
+          (follow-check "a pair too small to square" scaled-circle scaled-circle (doubles 6d0 3d0) (doubles 6.5d0 2d0)
+                        (atan 3d0 6d0) 1 record)
+        (assert (and (= report ellipse:follow-foot) (<= (abs (- angle (atan 2d0 6.5d0))) 1d-12)))))
     ;; A point carried out through the evolute along a ray from the centre. Inside, a least and a greatest foot
     ;; lie near the angle of the evolute's point; they become one on it and are gone outside. Followed across, the
     ;; foot is lost, and that must not be certified. Followed only as far as inside, it is.
