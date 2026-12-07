@@ -60,6 +60,45 @@ batch 10 for the new expression, re-indented two of batch 6, and added one to ba
 four to the second fix batch's. Every plant inside a function the changes touch was run:
 119 planted, 119 caught.
 
+## Found beside it, and open
+
+**At `10^10` turns a foot is written with an enclosure that does not hold it.** This is
+not of the pull request: it is in the tree before it and the tree after, and it is filed
+here and not looked into.
+
+The measurement is on the family above, over the answers the two trees give alike. Each
+`held-foot` answer was held to the equation in 100-digit arithmetic: is there a root of
+the kind, with the slope of the kind, inside the angle written and its bound?
+
+| Turns | `held-foot` answers | A root of the kind inside | None inside |
+| --- | --- | --- | --- |
+| 0, 3, 1,000 and `10^6` | 1,613 each, 6,452 in all | 6,452 | 0 |
+| `10^10` | 1,225 | 1,164 | 61 |
+
+Of the 61, 58 have no root at all inside the enclosure and 3 have a fold inside and no
+foot of the kind. In all 58 the foot is there, and near: within 0.58 of the spacing of
+doubles at that angle, which is `7.6e-6`, and between 1.0 and 12.6 times the bound away.
+The bounds written are from 0.004 to 0.56 of that spacing. Three examples, on the ellipse
+of radii 5 and 2 about `(0.5, -1)` turned by the cosine and sine of 0.4:
+
+| Point | Kind | Angle written | Bound written | The foot is off by |
+| --- | --- | --- | --- | --- |
+| `(3.8715027965526065, -0.034166566550437816)` | least | `62831853072.14636` | `3.1676e-6` | `3.1707e-6` |
+| `(3.324035195136613, -2.8539039239099306)` | greatest | `62831853072.49582` | `2.2479e-6` | `2.2536e-6` |
+| `(3.324035205126213, -2.853903924343393)` | least | `62831853072.495865` | `3.0150e-8` | `3.8026e-7` |
+
+**What it looks like, not shown:** the foot lies between two doubles, the angle written is
+the double beside it, and the bound does not take in the distance between them. At angles
+of ordinary size that distance is far below any bound; at `10^10` turns it is larger than
+most. This is a reading of the numbers and has not been traced in the code.
+
+**What it does not touch.** Nothing was found at a million turns or fewer. The sine and
+cosine of the platform were measured at these angles and are right to the last place, so
+the contract's one assumption holds there. The library's first consumer does not reach
+such angles: it carries an angle from one answer to the next, and nothing in it winds one
+through turns. The check is the review's own, in decimals; the tests' exact arithmetic is
+too slow at these angles to repeat it, and no test holds this yet.
+
 ## Raised with the author
 
 1. Halving the bound before its root, in place of doubling it, loses a bound among the

@@ -263,7 +263,10 @@ A caller that holds one foot of a point, and moves the point or the ellipse a li
 that foot again and not whichever is now nearest. Two calls give it, on the same
 `FeetSearch`. Both take a **kind** for each point, `kind-least` or `kind-greatest`, and both
 take and return **angles that are not brought into one turn**: an answer is continuous with
-the angle given, however many turns that is from zero.
+the angle given, however many turns that is from zero. **An open finding at about `10^10`
+turns**: there, 61 of 1,225 feet measured were written with an enclosure that does not
+hold them, the foot lying between two doubles. Nothing was found at a million turns or
+fewer. [The third fix batch](fixes3.md#found-beside-it-and-open) has the measurement.
 
 Write `w` for the sign the slope `E'` has at a foot of the kind: below zero at a least foot,
 above at a greatest. The **stretch** of an angle is the largest interval about it on which
